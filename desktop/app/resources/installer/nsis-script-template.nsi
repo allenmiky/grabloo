@@ -38,16 +38,21 @@ Icon "${ICON_FILE}"
 
 !if "${SIDEBAR_IMAGE}" != ""
   !define MUI_WELCOMEFINISHPAGE_BITMAP "${SIDEBAR_IMAGE}"
+  !define MUI_WELCOMEFINISHPAGE_BITMAP_NOSTRETCH
 
   !define MUI_UNWELCOMEFINISHPAGE_BITMAP "${SIDEBAR_IMAGE}"
+  !define MUI_UNWELCOMEFINISHPAGE_BITMAP_NOSTRETCH
 !endif
 
 !if "${HEADER_IMAGE}" != ""
   !define MUI_HEADERIMAGE
-  !define MUI_HEADERIMAGE_BITMAP  "${HEADER_IMAGE}"
+  !define MUI_HEADERIMAGE_RIGHT
+  !define MUI_HEADERIMAGE_BITMAP "${HEADER_IMAGE}"
+  !define MUI_HEADERIMAGE_BITMAP_NOSTRETCH
 
   !define MUI_UNHEADERIMAGE
   !define MUI_UNHEADERIMAGE_BITMAP "${HEADER_IMAGE}"
+  !define MUI_UNHEADERIMAGE_BITMAP_NOSTRETCH
 !endif
 
 VIProductVersion "${APP_VERSION_WITH_BUILD}"
@@ -71,6 +76,10 @@ Function .onInit
 FunctionEnd
 
 ; MUI2 Customizations for Mojave Dark Theme
+!define MUI_BGCOLOR "222429"
+!define MUI_CUSTOMFUNCTION_GUIINIT DarkThemeGUIInit
+!define MUI_CUSTOMFUNCTION_UNGUIINIT un.DarkThemeGUIInit
+
 !define MUI_WELCOMEPAGE_TITLE "Welcome to ${APP_DISPLAY_NAME} Setup"
 !define MUI_WELCOMEPAGE_TEXT "This will install ${APP_DISPLAY_NAME} ${APP_DISPLAY_VERSION} on your computer.$\n$\nClick Next to continue."
 
@@ -103,21 +112,110 @@ FunctionEnd
 !define MUI_FINISHPAGE_RUN_NOTCHECKED "Launch ${APP_DISPLAY_NAME}"
 
 ;Installation Pages
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW WelcomeShow
 !insertmacro MUI_PAGE_WELCOME
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW LicenseShow
 !insertmacro MUI_PAGE_LICENSE "${LICENSE_FILE}"
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW ComponentsShow
 !insertmacro MUI_PAGE_COMPONENTS
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW InnerPageDarkShow
 !insertmacro MUI_PAGE_INSTFILES
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW FinishShow
 !insertmacro MUI_PAGE_FINISH
 
 ;Uninstallation Pages
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW un.WelcomeShow
 !insertmacro MUI_UNPAGE_WELCOME
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW un.ComponentsShow
 !insertmacro MUI_UNPAGE_COMPONENTS
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW un.InnerPageDarkShow
 !insertmacro MUI_UNPAGE_CONFIRM
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW un.InnerPageDarkShow
 !insertmacro MUI_UNPAGE_INSTFILES
+!define MUI_PAGE_CUSTOMFUNCTION_SHOW un.FinishShow
 !insertmacro MUI_UNPAGE_FINISH
 
 ; set language
 !insertmacro MUI_LANGUAGE "English"
+
+; Mojave Dark Theme Helpers
+!macro ApplyDarkHeaderAndFrame
+    SetCtlColors $HWNDPARENT 0xE2E8F0 0x1C1E22
+    GetDlgItem $0 $HWNDPARENT 1034
+    SetCtlColors $0 0xF8FAFC 0x202228
+    GetDlgItem $0 $HWNDPARENT 1037
+    SetCtlColors $0 0xF8FAFC 0x202228
+    GetDlgItem $0 $HWNDPARENT 1038
+    SetCtlColors $0 0x94A3B8 0x202228
+    GetDlgItem $0 $HWNDPARENT 1028
+    SetCtlColors $0 0x64748B 0x1C1E22
+!macroend
+
+Function DarkThemeGUIInit
+    !insertmacro ApplyDarkHeaderAndFrame
+FunctionEnd
+
+Function un.DarkThemeGUIInit
+    !insertmacro ApplyDarkHeaderAndFrame
+FunctionEnd
+
+Function WelcomeShow
+    SetCtlColors $mui.WelcomePage 0xE2E8F0 0x222429
+    SetCtlColors $mui.WelcomePage.Title 0xF8FAFC 0x222429
+    SetCtlColors $mui.WelcomePage.Text 0xCBD5E1 0x222429
+FunctionEnd
+
+Function un.WelcomeShow
+    SetCtlColors $mui.WelcomePage 0xE2E8F0 0x222429
+    SetCtlColors $mui.WelcomePage.Title 0xF8FAFC 0x222429
+    SetCtlColors $mui.WelcomePage.Text 0xCBD5E1 0x222429
+FunctionEnd
+
+Function FinishShow
+    SetCtlColors $mui.FinishPage 0xE2E8F0 0x222429
+    SetCtlColors $mui.FinishPage.Title 0xF8FAFC 0x222429
+    SetCtlColors $mui.FinishPage.Text 0xCBD5E1 0x222429
+    SetCtlColors $mui.FinishPage.Run 0xE2E8F0 0x222429
+FunctionEnd
+
+Function un.FinishShow
+    SetCtlColors $mui.FinishPage 0xE2E8F0 0x222429
+    SetCtlColors $mui.FinishPage.Title 0xF8FAFC 0x222429
+    SetCtlColors $mui.FinishPage.Text 0xCBD5E1 0x222429
+FunctionEnd
+
+Function InnerPageDarkShow
+    FindWindow $0 "#32770" "" $HWNDPARENT
+    SetCtlColors $0 0xE2E8F0 0x222429
+FunctionEnd
+
+Function un.InnerPageDarkShow
+    FindWindow $0 "#32770" "" $HWNDPARENT
+    SetCtlColors $0 0xE2E8F0 0x222429
+FunctionEnd
+
+Function LicenseShow
+    FindWindow $0 "#32770" "" $HWNDPARENT
+    SetCtlColors $0 0xE2E8F0 0x222429
+    GetDlgItem $1 $0 1000
+    SendMessage $1 1091 0 0x221D1B
+FunctionEnd
+
+Function ComponentsShow
+    FindWindow $0 "#32770" "" $HWNDPARENT
+    SetCtlColors $0 0xE2E8F0 0x222429
+    GetDlgItem $1 $0 1032
+    SendMessage $1 4381 0 0x221D1B
+    SendMessage $1 4382 0 0xF9F5F1
+FunctionEnd
+
+Function un.ComponentsShow
+    FindWindow $0 "#32770" "" $HWNDPARENT
+    SetCtlColors $0 0xE2E8F0 0x222429
+    GetDlgItem $1 $0 1032
+    SendMessage $1 4381 0 0x221D1B
+    SendMessage $1 4382 0 0xF9F5F1
+FunctionEnd
 
 ; a macro clear files to cleanup installation folder
 !macro clearFiles
