@@ -70,7 +70,7 @@ fun InstallableArch.isUniversal(): Boolean {
 
 object ArtifactUtil {
     val artifactRegex =
-        "(?<appName>[a-zA-Z]+)_(?<version>(\\d+\\.\\d+\\.\\d+))_(?<platform>[a-zA-Z]+)_(?<arch>[a-zA-Z0-9]+)\\.(?<extension>.+)".toRegex()
+        "(?<appName>[a-zA-Z]+)_(?<version>(\\d+\\.\\d+\\.\\d+(?:-[a-zA-Z0-9.-]+)?))_(?<platform>[a-zA-Z]+)_(?<arch>[a-zA-Z0-9]+)\\.(?<extension>.+)".toRegex()
 
     fun getArtifactInfo(name: String): AppArtifactInfo? {
         val values = artifactRegex.find(name)?.groups ?: return null

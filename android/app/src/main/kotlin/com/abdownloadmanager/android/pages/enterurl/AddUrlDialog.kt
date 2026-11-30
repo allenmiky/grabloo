@@ -141,100 +141,109 @@ fun AddUrlDialog(
                     )
                     .width(IntrinsicSize.Max)
                     .widthIn(min = 340.dp, max = 460.dp)
+                    .heightIn(max = 560.dp)
+                    .imePadding()
             ) {
                 WithContentColor(myColors.onBackground) {
                     Column(
                         Modifier
                             .padding(16.dp)
                             .fillMaxWidth()
-                            .verticalScroll(rememberScrollState())
                     ) {
-                        Text(
-                            myStringResource(Res.string.add_download),
-                            fontSize = myTextSizes.xl,
-                            fontWeight = FontWeight.SemiBold,
-                        )
-                        Spacer(Modifier.height(16.dp))
-
-                        FormLabel(myStringResource(Res.string.links_one_per_line))
-                        Spacer(Modifier.height(4.dp))
-                        UrlTextArea(
-                            text = component.links.collectAsState().value,
-                            onTextChange = component::setLinks,
-                            modifier = Modifier
-                                .focusRequester(linkFocus)
+                        // Long links and validation errors must not hide Cancel/Add:
+                        // only the form scrolls, the action row stays pinned.
+                        Column(
+                            Modifier
                                 .fillMaxWidth()
-                                .minLines(3)
-                                .maxLines(6),
-                        )
-                        Spacer(Modifier.height(4.dp))
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.End,
+                                .verticalScroll(rememberScrollState())
                         ) {
-                            ActionButton(
-                                text = myStringResource(Res.string.paste),
-                                onClick = {
-                                    component.setLinks(
-                                        ClipboardUtil.read()
-                                            .orEmpty()
-                                    )
-                                },
+                            Text(
+                                myStringResource(Res.string.add_download),
+                                fontSize = myTextSizes.xl,
+                                fontWeight = FontWeight.SemiBold,
                             )
+                            Spacer(Modifier.height(16.dp))
+
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                FormLabel(myStringResource(Res.string.links_one_per_line))
+                                ActionButton(
+                                    text = myStringResource(Res.string.paste),
+                                    onClick = {
+                                        component.setLinks(
+                                            ClipboardUtil.read()
+                                                .orEmpty()
+                                        )
+                                    },
+                                )
+                            }
+                            Spacer(Modifier.height(6.dp))
+                            UrlTextArea(
+                                text = component.links.collectAsState().value,
+                                onTextChange = component::setLinks,
+                                modifier = Modifier
+                                    .focusRequester(linkFocus)
+                                    .fillMaxWidth()
+                                    .minLines(2)
+                                    .maxLines(2),
+                            )
+                            Spacer(Modifier.height(12.dp))
+
+                            FormLabel(myStringResource(Res.string.name))
+                            Spacer(Modifier.height(4.dp))
+                            NameTextField(
+                                text = component.name.collectAsState().value,
+                                onTextChange = component::setName,
+                            )
+                            Spacer(Modifier.height(12.dp))
+
+                            FormLabel(myStringResource(Res.string.save_to))
+                            Spacer(Modifier.height(4.dp))
+                            LocationTextField(
+                                text = component.folder.collectAsState().value,
+                                onTextChange = component::setFolder,
+                                lastUsedLocations = component.lastUsedLocations.collectAsState().value,
+                                onRemoveLocation = component::removeFromLastUsedLocations,
+                            )
+                            Spacer(Modifier.height(12.dp))
+
+                            Row(
+                                Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                ConnectionsSelect(component)
+                                Spacer(Modifier.width(16.dp))
+                                QueueSelect(component)
+                            }
+                            Spacer(Modifier.height(8.dp))
+
+                            Spacer(Modifier.height(8.dp))
+
+                            component.errorText.collectAsState().value?.let { errorRes ->
+                                Text(
+                                    errorRes.rememberString(),
+                                    fontSize = myTextSizes.sm,
+                                    color = myColors.error,
+                                )
+                                Spacer(Modifier.height(8.dp))
+                            }
                         }
-                        Spacer(Modifier.height(12.dp))
-
-                        FormLabel(myStringResource(Res.string.name))
-                        Spacer(Modifier.height(4.dp))
-                        NameTextField(
-                            text = component.name.collectAsState().value,
-                            onTextChange = component::setName,
-                        )
-                        Spacer(Modifier.height(12.dp))
-
-                        FormLabel(myStringResource(Res.string.save_to))
-                        Spacer(Modifier.height(4.dp))
-                        LocationTextField(
-                            text = component.folder.collectAsState().value,
-                            onTextChange = component::setFolder,
-                            lastUsedLocations = component.lastUsedLocations.collectAsState().value,
-                            onRemoveLocation = component::removeFromLastUsedLocations,
-                        )
-                        Spacer(Modifier.height(12.dp))
+                        Spacer(Modifier.height(10.dp))
 
                         Row(
                             Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            ConnectionsSelect(component)
-                            Spacer(Modifier.width(16.dp))
-                            QueueSelect(component)
-                        }
-                        Spacer(Modifier.height(8.dp))
-
-                        LabeledCheckbox(
-                            value = component.startNow.collectAsState().value,
-                            onValueChange = component::setStartNow,
-                            modifier = Modifier,
-                            description = myStringResource(Res.string.start_now),
-                        )
-                        Spacer(Modifier.height(8.dp))
-
-                        component.errorText.collectAsState().value?.let { errorRes ->
-                            Text(
-                                errorRes.rememberString(),
-                                fontSize = myTextSizes.sm,
-                                color = myColors.error,
+                            LabeledCheckbox(
+                                value = component.startNow.collectAsState().value,
+                                onValueChange = component::setStartNow,
+                                modifier = Modifier,
+                                description = myStringResource(Res.string.start_now),
                             )
-                            Spacer(Modifier.height(8.dp))
-                        }
-
-                        Spacer(Modifier.weight(1f))
-
-                        Row(
-                            Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.End,
-                        ) {
+                            Spacer(Modifier.weight(1f))
                             ActionButton(
                                 text = myStringResource(Res.string.cancel),
                                 onClick = onDismiss,

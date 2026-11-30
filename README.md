@@ -44,28 +44,31 @@
 
 ---
 
-## 📸 Screenshots
+## 🎬 Live Demo & Screenshots
 
 <div align="center">
 
-  ### Main Download Manager
-  <!-- ==================== SCREENSHOT PLACEHOLDER 1 ==================== -->
-  <img src="assets/screenshots/app-home_dark.png" alt="Grabbo Dashboard" width="80%" onerror="this.style.display='none'"/>
-  <p><em>[Screenshot: Grabbo Main Dashboard - Dark Theme]</em></p>
+  ### ⚡ Live Multi-Connection Download in Action
+  <img src="assets/screenshots/download_progress.gif" alt="Grabbo Live Download Progress" width="55%" />
+  <p><em>Real-time dynamic multi-chunk download extraction & acceleration in Grabbo</em></p>
 
   <br/>
 
-  ### 4K Video Quality Selector
-  <!-- ==================== SCREENSHOT PLACEHOLDER 2 ==================== -->
-  <img src="assets/screenshots/video_selector.png" alt="Grabbo 4K Video Quality Selector" width="80%" onerror="this.style.display='none'"/>
-  <p><em>[Screenshot: 4K / 1080p / 60fps Media Resolution Dropdown]</em></p>
+  ### 🖥️ Main Download Dashboard
+  <img src="assets/screenshots/app-home_dark.png" alt="Grabbo Dashboard" width="90%" />
+  <p><em>Grabbo Main Dashboard with active queues and completed high-res media</em></p>
 
   <br/>
 
-  ### Add Download Dialog
-  <!-- ==================== SCREENSHOT PLACEHOLDER 3 ==================== -->
-  <img src="assets/screenshots/add_download_dialog.png" alt="Add Download Dialog" width="80%" onerror="this.style.display='none'"/>
-  <p><em>[Screenshot: Add Download Dialog with Pinned Action Controls]</em></p>
+  ### 📥 Add Download & YouTube 4K Quality Dialog
+  <img src="assets/screenshots/add_download_dialog.png" alt="Add Download Dialog" width="60%" />
+  <p><em>Seamless media detection with automatic quality selection and pinned controls</em></p>
+
+  <br/>
+
+  ### 🚀 Dynamic Chunk Threads & Connection Monitor
+  <img src="assets/screenshots/downloading_popup.png" alt="Multi-threaded Connections Popup" width="55%" />
+  <p><em>Multi-threaded concurrent chunk streaming saturating available bandwidth</em></p>
 
 </div>
 
@@ -108,7 +111,7 @@ cd grabloo
 
 ### 2. Build the Browser Extension
 ```bash
-cd ab-download-manager-browser-integration
+cd grabbo-browser-integration
 
 # Install dependencies
 npm install
@@ -116,7 +119,7 @@ npm install
 # Build extension for Chrome & Firefox
 npm run build
 ```
-Packaged extension outputs will be in `ab-download-manager-browser-integration/dist/`.
+Packaged extension outputs will be in `grabbo-browser-integration/dist/`.
 
 ---
 

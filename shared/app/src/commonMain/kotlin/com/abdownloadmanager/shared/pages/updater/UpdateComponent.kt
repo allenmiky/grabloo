@@ -62,7 +62,10 @@ class UpdateComponent(
         showNewUpdate.update { true }
     }
 
-    fun requestCheckForUpdate() {
+    private var isSilentCheck = false
+
+    fun requestCheckForUpdate(silent: Boolean = false) {
+        isSilentCheck = silent
         scope.launch {
             updateManager.checkForUpdate()
         }
@@ -76,22 +79,32 @@ class UpdateComponent(
         updateCheckStatus
             .drop(1) // state flow
             .onEach {
+                val silent = isSilentCheck
                 when (it) {
                     UpdateCheckStatus.Checking -> {
-                        sendEffect(Effects.CheckingForUpdate)
+                        if (!silent) {
+                            sendEffect(Effects.CheckingForUpdate)
+                        }
                     }
 
                     is UpdateCheckStatus.Error -> {
-                        sendEffect(Effects.Error(it.e))
+                        if (!silent) {
+                            sendEffect(Effects.Error(it.e))
+                        }
+                        isSilentCheck = false
                     }
 
                     UpdateCheckStatus.NewUpdate -> {
                         sendEffect(Effects.NewUpdate)
                         showNewUpdate()
+                        isSilentCheck = false
                     }
 
                     UpdateCheckStatus.NoUpdate -> {
-                        sendEffect(Effects.NoUpdate)
+                        if (!silent) {
+                            sendEffect(Effects.NoUpdate)
+                        }
+                        isSilentCheck = false
                     }
 
                     UpdateCheckStatus.IDLE -> {

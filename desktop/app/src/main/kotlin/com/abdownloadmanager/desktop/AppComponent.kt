@@ -1248,6 +1248,16 @@ class AppComponent(
         updaterManager,
     )
 
+    init {
+        scope.launch {
+            delay(5_000)
+            while (isActive) {
+                updater.requestCheckForUpdate(silent = true)
+                delay(12 * 60 * 60 * 1000L)
+            }
+        }
+    }
+
 
     private val perHostSettings = SlotNavigation<DesktopPerHostSettingsComponent.Config>()
     val perHostSettingsSlot = childSlot(

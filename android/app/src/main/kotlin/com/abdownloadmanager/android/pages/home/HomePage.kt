@@ -46,7 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.roundToIntRect
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
-import com.abdownloadmanager.android.pages.enterurl.EnterNewURLPage
+import com.abdownloadmanager.android.pages.enterurl.AddUrlDialog
 import com.abdownloadmanager.android.pages.home.sections.sort.RenderSortMenu
 import com.abdownloadmanager.android.ui.menu.RenderMenuInSinglePage
 import com.abdownloadmanager.android.ui.page.PageFooter
@@ -62,7 +62,6 @@ import com.abdownloadmanager.shared.pages.home.ConfirmPromptState
 import com.abdownloadmanager.shared.pages.home.DeletePromptState
 import com.abdownloadmanager.shared.ui.widget.rememberMyComponentCustomRectPositionProvider
 import com.abdownloadmanager.shared.util.OnFullyDismissed
-import com.abdownloadmanager.shared.util.ResponsiveDialog
 import com.abdownloadmanager.shared.util.mvi.HandleEffects
 import com.abdownloadmanager.shared.util.rememberChild
 import com.abdownloadmanager.shared.util.rememberResponsiveDialogState
@@ -284,28 +283,12 @@ fun HomePage(component: HomeComponent) {
         )
     }
 
-    val enterNewURLComponent = component.enterNewLinkSlot.rememberChild()
-    val state = rememberResponsiveDialogState(false)
-    LaunchedEffect(enterNewURLComponent) {
-        if (enterNewURLComponent == null) {
-            state.hide()
-        } else {
-            state.show()
-        }
-    }
-    state.OnFullyDismissed {
-        component.closeEnterNewURLWindow()
-    }
-    val onDismissEnterNewURLComponent = {
-        state.hide()
-    }
-    ResponsiveDialog(
-        state = state,
-        onDismiss = onDismissEnterNewURLComponent
-    ) {
-        enterNewURLComponent?.let {
-            EnterNewURLPage(it, onDismissEnterNewURLComponent)
-        }
+    val addUrlDialogComponent = component.addUrlDialogSlot.rememberChild()
+    addUrlDialogComponent?.let {
+        AddUrlDialog(
+            component = it,
+            onDismiss = component::closeEnterNewURLWindow,
+        )
     }
     RenderPrompts(
         component = component,

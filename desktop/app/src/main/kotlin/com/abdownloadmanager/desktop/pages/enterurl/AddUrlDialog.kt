@@ -6,7 +6,9 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.onClick
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -46,6 +48,7 @@ import com.abdownloadmanager.shared.storage.ISelectQueueStorage
 import com.abdownloadmanager.shared.util.BaseComponent
 import com.abdownloadmanager.shared.util.ClipboardUtil
 import com.abdownloadmanager.shared.util.DownloadSystem
+import com.abdownloadmanager.shared.util.ui.VerticalScrollableContent
 import com.abdownloadmanager.shared.util.category.CategoryManager
 import com.abdownloadmanager.shared.util.mvi.ContainsEffects
 import com.abdownloadmanager.shared.util.mvi.HandleEffects
@@ -138,96 +141,111 @@ fun AddUrlDialog(
                 )
                 .width(IntrinsicSize.Max)
                 .widthIn(min = 380.dp, max = 460.dp)
+                .heightIn(max = 560.dp)
         ) {
             WithContentColor(myColors.onBackground) {
                 Column(
                     Modifier.padding(14.dp)
                 ) {
-                    Text(
-                        myStringResource(Res.string.add_download),
-                        fontSize = myTextSizes.xl,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                    Spacer(Modifier.height(14.dp))
-
-                    FormLabel(myStringResource(Res.string.links_one_per_line))
-                    Spacer(Modifier.height(4.dp))
-                    UrlTextArea(
-                        text = component.links.collectAsState().value,
-                        onTextChange = component::setLinks,
+                    // A long link or a validation error must not push the action buttons
+                    // outside the dialog: only the form scrolls, buttons stay pinned.
+                    val scrollState = rememberScrollState()
+                    VerticalScrollableContent(
+                        scrollState = scrollState,
                         modifier = Modifier
-                            .focusRequester(linkFocus)
-                            .fillMaxWidth(),
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End,
+                            .fillMaxWidth()
+                            .weight(1f, fill = false),
                     ) {
-                        ActionButton(
-                            text = myStringResource(Res.string.paste),
-                            modifier = Modifier.defaultMinSize(minWidth = 64.dp),
-                            onClick = {
-                                component.setLinks(
-                                    ClipboardUtil.read()
-                                        .orEmpty()
-                                )
-                            },
+                        Column(
+                            Modifier
+                                .fillMaxWidth()
+                                .verticalScroll(scrollState)
+                        ) {
+                        Text(
+                            myStringResource(Res.string.add_download),
+                            fontSize = myTextSizes.xl,
+                            fontWeight = FontWeight.SemiBold,
                         )
+                        Spacer(Modifier.height(14.dp))
+
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            FormLabel(myStringResource(Res.string.links_one_per_line))
+                            ActionButton(
+                                text = myStringResource(Res.string.paste),
+                                modifier = Modifier.defaultMinSize(minWidth = 56.dp),
+                                onClick = {
+                                    component.setLinks(
+                                        ClipboardUtil.read()
+                                            .orEmpty()
+                                    )
+                                },
+                            )
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        UrlTextArea(
+                            text = component.links.collectAsState().value,
+                            onTextChange = component::setLinks,
+                            modifier = Modifier
+                                .focusRequester(linkFocus)
+                                .fillMaxWidth(),
+                        )
+                        Spacer(Modifier.height(12.dp))
+
+                        FormLabel(myStringResource(Res.string.name))
+                        Spacer(Modifier.height(4.dp))
+                        NameTextField(
+                            text = component.name.collectAsState().value,
+                            onTextChange = component::setName,
+                        )
+                        Spacer(Modifier.height(12.dp))
+
+                        FormLabel(myStringResource(Res.string.save_to))
+                        Spacer(Modifier.height(4.dp))
+                        LocationTextField(
+                            text = component.folder.collectAsState().value,
+                            onTextChange = component::setFolder,
+                            lastUsedLocations = component.lastUsedLocations.collectAsState().value,
+                            onRemoveLocation = component::removeFromLastUsedLocations,
+                        )
+                        Spacer(Modifier.height(12.dp))
+
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            ConnectionsSelect(component)
+                            Spacer(Modifier.width(16.dp))
+                            QueueSelect(component)
+                        }
+                        Spacer(Modifier.height(8.dp))
+
+                            component.errorText.collectAsState().value?.let { errorRes ->
+                                Text(
+                                    errorRes.rememberString(),
+                                    fontSize = myTextSizes.sm,
+                                    color = myColors.error,
+                                )
+                                Spacer(Modifier.height(8.dp))
+                            }
+                        }
                     }
-                    Spacer(Modifier.height(12.dp))
-
-                    FormLabel(myStringResource(Res.string.name))
-                    Spacer(Modifier.height(4.dp))
-                    NameTextField(
-                        text = component.name.collectAsState().value,
-                        onTextChange = component::setName,
-                    )
-                    Spacer(Modifier.height(12.dp))
-
-                    FormLabel(myStringResource(Res.string.save_to))
-                    Spacer(Modifier.height(4.dp))
-                    LocationTextField(
-                        text = component.folder.collectAsState().value,
-                        onTextChange = component::setFolder,
-                        lastUsedLocations = component.lastUsedLocations.collectAsState().value,
-                        onRemoveLocation = component::removeFromLastUsedLocations,
-                    )
-                    Spacer(Modifier.height(12.dp))
+                    Spacer(Modifier.height(10.dp))
 
                     Row(
                         Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        ConnectionsSelect(component)
-                        Spacer(Modifier.width(16.dp))
-                        QueueSelect(component)
-                    }
-                    Spacer(Modifier.height(8.dp))
-
-                    LabeledCheckbox(
-                        value = component.startNow.collectAsState().value,
-                        onValueChange = component::setStartNow,
-                        modifier = Modifier,
-                        description = myStringResource(Res.string.start_now),
-                    )
-                    Spacer(Modifier.height(8.dp))
-
-                    component.errorText.collectAsState().value?.let { errorRes ->
-                        Text(
-                            errorRes.rememberString(),
-                            fontSize = myTextSizes.sm,
-                            color = myColors.error,
+                        LabeledCheckbox(
+                            value = component.startNow.collectAsState().value,
+                            onValueChange = component::setStartNow,
+                            modifier = Modifier,
+                            description = myStringResource(Res.string.start_now),
                         )
-                        Spacer(Modifier.height(8.dp))
-                    }
-
-                    Spacer(Modifier.weight(1f))
-
-                    Row(
-                        Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End,
-                    ) {
+                        Spacer(Modifier.weight(1f))
                         ActionButton(
                             text = myStringResource(Res.string.cancel),
                             modifier = Modifier.defaultMinSize(minWidth = 76.dp),
@@ -429,8 +447,8 @@ private fun UrlTextArea(
         myStringResource(Res.string.download_link),
         modifier = modifier.fillMaxWidth(),
         singleLine = false,
-        minLines = 1,
-        maxLines = 3,
+        minLines = 2,
+        maxLines = 2,
         start = {
             MyIcon(
                 MyIcons.link,

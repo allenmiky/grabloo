@@ -29,6 +29,9 @@ sealed interface DNSOption {
     }
 
     companion object {
+        // Used only as an automatic fallback when System DNS fails.
+        const val FALLBACK_DOH_URL = "https://cloudflare-dns.com/dns-query"
+
         fun parse(
             string: String,
         ): DNSOption? {
