@@ -63,7 +63,6 @@ OutFile "{{ output_file }}"
 InstallDir "$LOCALAPPDATA\${APP_NAME}"
 
 
-
 !define INSTALL_DIR `$INSTDIR`
 Function .onInit
 
@@ -71,17 +70,37 @@ Function .onInit
 
 FunctionEnd
 
-; configure instfiles page
+; MUI2 Customizations for Mojave Dark Theme
+!define MUI_WELCOMEPAGE_TITLE "Welcome to ${APP_DISPLAY_NAME} Setup"
+!define MUI_WELCOMEPAGE_TEXT "This will install ${APP_DISPLAY_NAME} ${APP_DISPLAY_VERSION} on your computer.$\n$\nClick Next to continue."
+
+!define MUI_FINISHPAGE_TITLE "Completing ${APP_DISPLAY_NAME} Setup"
+!define MUI_FINISHPAGE_TEXT "Click Finish to close this wizard and launch ${APP_DISPLAY_NAME}."
+
+!define MUI_LICENSEPAGE_TEXT_TOP "Please review the license agreement before installing ${APP_DISPLAY_NAME}."
+!define MUI_LICENSEPAGE_TEXT_BOTTOM "If you accept the terms of the agreement, click I Agree to continue. You must accept the agreement to install ${APP_DISPLAY_NAME}."
+
+!define MUI_COMPONENTSPAGE_TEXT_TOP "Select the features you want to install."
+!define MUI_COMPONENTSPAGE_TEXT_DESCRIPTION_INFO "Move your mouse over a component to see its description."
+
+!define MUI_INSTFILESPAGE_TEXT "Extracting files..."
+
+!define MUI_TEXT_INSTALLING_TITLE "Installing ${APP_DISPLAY_NAME}"
+!define MUI_TEXT_FINISH_TITLE "Setup Complete"
+!define MUI_TEXT_FINISH_SUBTITLE "Click Finish to exit setup."
+
 !define MUI_FINISHPAGE_NOAUTOCLOSE
 !define MUI_INSTFILESPAGE_NOAUTOCLOSE
 
 ; configure finish page
 !if "${SOURCE_CODE_URL}" != ""
-!define MUI_FINISHPAGE_LINK "Open project in GitHub"
+!define MUI_FINISHPAGE_LINK "Visit Grabbo Website"
 !define MUI_FINISHPAGE_LINK_LOCATION "${SOURCE_CODE_URL}"
 !endif
 !define MUI_FINISHPAGE_RUN
 !define MUI_FINISHPAGE_RUN_FUNCTION RunMainBinary
+!define MUI_FINISHPAGE_RUN_TEXT "Launch ${APP_DISPLAY_NAME}"
+!define MUI_FINISHPAGE_RUN_NOTCHECKED "Launch ${APP_DISPLAY_NAME}"
 
 ;Installation Pages
 !insertmacro MUI_PAGE_WELCOME
