@@ -108,6 +108,7 @@ abstract class EditDownloadInputs<
     )
 
     val isLinkLoading = linkChecker.isLoading
+    val linkCheckProgress = linkChecker.progress
 
     val gettingResponseInfo = linkChecker.isLoading
     val responseResult = linkChecker.responseResult

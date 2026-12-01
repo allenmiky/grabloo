@@ -94,6 +94,18 @@ aboutLibraries {
     }
 }
 
+if (Platform.isLinux()) {
+    // Chain native signal handlers (e.g. libtorrent4j's try_signal) back to HotSpot in dev runs.
+    val jsigPath = "${System.getProperty("java.home")}/lib/libjsig.so"
+    if (file(jsigPath).exists()) {
+        val existingPreload = providers.environmentVariable("LD_PRELOAD").orNull
+        val preloadValue = if (existingPreload.isNullOrBlank()) jsigPath else "$jsigPath:$existingPreload"
+        tasks.withType<JavaExec>().configureEach {
+            environment("LD_PRELOAD", preloadValue)
+        }
+    }
+}
+
 val isAOTEnabled = false
 
 tasks.processResources {
@@ -121,6 +133,14 @@ nucleus {
 
         // Define the main class for the application.
         mainClass = "$desktopPackageName.AppKt"
+        if (Platform.isLinux()) {
+            // libtorrent4j's native try_signal installs SIGSEGV/SIGBUS handlers without chaining;
+            // disable HotSpot's SIGSEGV-based implicit null checks on Linux so normal NPEs don't kill the JVM.
+            jvmArgs(
+                "-XX:+UnlockDiagnosticVMOptions",
+                "-XX:-ImplicitNullChecks",
+            )
+        }
         // No javaHome override: the plugin jlinks from the resolved JVM toolchain
         // (JBR SDK 25, which ships jpackage). The previous Fedora-only overlay
         // (.custom-jdk) was gitignored, so it never existed on CI either.
@@ -262,6 +282,10 @@ fun defaultJvmArgs(): Array<String> {
         add("-Dredhat.crypto-policies=false")
         if (Platform.isMac()) {
             add("-Dapple.awt.enableTemplateImages=true")
+        }
+        if (Platform.isLinux()) {
+            add("-XX:+UnlockDiagnosticVMOptions")
+            add("-XX:-ImplicitNullChecks")
         }
         add("-Dskiko.library.path=${appDir()}")
     }.toTypedArray()

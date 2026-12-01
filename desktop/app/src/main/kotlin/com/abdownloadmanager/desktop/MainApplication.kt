@@ -12,6 +12,7 @@ import com.abdownloadmanager.shared.util.DownloadSystem
 import com.abdownloadmanager.shared.util.appinfo.PreviousVersion
 import com.abdownloadmanager.shared.util.keepawake.KeepAwakeManager
 import kotlinx.coroutines.runBlocking
+import ir.amirab.downloader.downloaditem.torrent.TorrentSessionHolder
 import org.koin.core.component.KoinComponent
 import org.koin.core.component.inject
 
@@ -29,6 +30,8 @@ class MainApplication : AutoCloseable,
     private val customRenderApi: CustomRenderApi by inject()
 
     private val browserNativeMessaging: NativeMessaging by inject()
+    private val torrentSessionHolder: TorrentSessionHolder by inject()
+
     fun start(
         appArguments: AppArguments,
         globalAppExceptionHandler: GlobalAppExceptionHandler,
@@ -63,6 +66,7 @@ class MainApplication : AutoCloseable,
     }
 
     override fun close() {
-        //nothing yet!
+        // The shutdown hook registered in TorrentSessionHolder.ensureStarted() handles
+        // cleanup on JVM exit. Explicit stop() here would race with the shutdown hook.
     }
 }

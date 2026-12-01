@@ -6,6 +6,7 @@ import androidx.compose.ui.window.v2.*
 import androidx.compose.ui.window.DialogModalityType
 import androidx.compose.ui.window.WindowDecoration
 import androidx.compose.ui.window.WindowScope
+import com.abdownloadmanager.shared.ui.util.LocalWindow
 import com.abdownloadmanager.shared.util.ui.theme.UiScaledContent
 import java.awt.event.WindowEvent
 import java.awt.event.WindowFocusListener
@@ -17,6 +18,13 @@ fun BaseOptionDialog(
     state: DialogState = rememberDialogState(),
     resizeable: Boolean = true,
     minSize: DpSize = DpSize.Unspecified,
+    // Native dialogs (for example the .torrent file picker) take focus away from
+    // this window. Keep the caller able to suppress the click-outside-to-close
+    // behavior while such a dialog is open.
+    closeOnFocusLoss: Boolean = true,
+    // Allow temporarily lowering always-on-top so native OS/Portal file pickers
+    // can appear in front of this dialog instead of being covered by it.
+    alwaysOnTop: Boolean = true,
     content: @Composable WindowScope.() -> Unit,
 ) {
     DialogWindow(
@@ -29,8 +37,15 @@ fun BaseOptionDialog(
         modalityType = DialogModalityType.Modeless,
         onCloseRequest = onCloseRequest,
         minSize = minSize,
-        alwaysOnTop = true,
+        alwaysOnTop = alwaysOnTop,
     ) {
+        LaunchedEffect(window, alwaysOnTop) {
+            if (window.isAlwaysOnTop != alwaysOnTop) {
+                window.isAlwaysOnTop = alwaysOnTop
+            }
+        }
+        val currentCloseOnFocusLoss by rememberUpdatedState(closeOnFocusLoss)
+        val currentOnCloseRequest by rememberUpdatedState(onCloseRequest)
         val focusListener = remember {
             object : WindowFocusListener {
                 override fun windowGainedFocus(e: WindowEvent?) {
@@ -38,7 +53,9 @@ fun BaseOptionDialog(
                 }
 
                 override fun windowLostFocus(e: WindowEvent) {
-                    onCloseRequest()
+                    if (currentCloseOnFocusLoss) {
+                        currentOnCloseRequest()
+                    }
                 }
             }
         }
@@ -49,8 +66,12 @@ fun BaseOptionDialog(
             }
         }
 //        window.subtractInset()
-        UiScaledContent {
-            content()
+        CompositionLocalProvider(
+            LocalWindow provides window,
+        ) {
+            UiScaledContent {
+                content()
+            }
         }
     }
 }

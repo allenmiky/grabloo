@@ -8,16 +8,17 @@ import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpOffset
@@ -34,7 +35,9 @@ import com.abdownloadmanager.shared.ui.widget.table.customtable.Table
 import com.abdownloadmanager.shared.ui.widget.table.customtable.TableCell
 import com.abdownloadmanager.shared.ui.widget.table.customtable.TableState
 import com.abdownloadmanager.shared.util.LocalSizeUnit
+import com.abdownloadmanager.shared.util.LocalSpeedUnit
 import com.abdownloadmanager.shared.util.convertPositiveSizeToHumanReadable
+import com.abdownloadmanager.shared.util.convertPositiveSpeedToHumanReadable
 import com.abdownloadmanager.shared.util.div
 import com.abdownloadmanager.shared.util.downloaderror.DownloadErrorReason
 import com.abdownloadmanager.shared.util.ui.*
@@ -161,8 +164,29 @@ fun ProgressDownloadPage(
                 Modifier
                     .padding(horizontal = horizontalPadding)
             ) {
+                val isConnecting = isConnectingStage(itemState)
                 Spacer(Modifier.size(8.dp))
-                RenderProgressBar(itemState)
+                DownloadStatusTagRow(itemState)
+                Spacer(Modifier.size(6.dp))
+                if (isConnecting) {
+                    RenderConnectingBar(itemState)
+                }
+                if (!isConnecting || (itemState.percent ?: 0) > 0) {
+                    if (isConnecting) {
+                        Spacer(Modifier.size(4.dp))
+                    }
+                    RenderProgressBar(itemState)
+                }
+                if (itemState.parts.isNotEmpty()) {
+                    Spacer(Modifier.size(3.dp))
+                    RenderParts(
+                        itemState.parts,
+                        Modifier
+                            .height(3.dp)
+                            .clip(RoundedCornerShape(2.dp))
+                            .background(myColors.onBackground / 15)
+                    )
+                }
                 Spacer(Modifier.size(8.dp))
                 RenderActions(
                     itemState = itemState,
@@ -228,6 +252,162 @@ private fun RenderOnCompletion(
 }
 
 
+private data class DownloadStageTag(
+    val label: String,
+    val color: Color,
+)
+
+private fun isConnectingStage(itemState: ProcessingDownloadItemState): Boolean {
+    if (itemState.status !is DownloadJobStatus.IsActive) return false
+    if (itemState.status is DownloadJobStatus.PreparingFile) return false
+    val processText = itemState.processStatusText
+    if (processText != null && processText.startsWith("Seeding", ignoreCase = true)) return false
+    val hasReceivingPart = itemState.parts.any { it.status == PartDownloadStatus.ReceivingData }
+    return itemState.speed <= 0L && !hasReceivingPart
+}
+
+@Composable
+private fun resolveDownloadStageTag(itemState: ProcessingDownloadItemState): DownloadStageTag {
+    val status = itemState.status
+    val processText = itemState.processStatusText
+    val hasReceivingPart = itemState.parts.any { it.status == PartDownloadStatus.ReceivingData }
+    return when (status) {
+        is DownloadJobStatus.Finished -> DownloadStageTag(
+            label = myStringResource(Res.string.finished),
+            color = myColors.success,
+        )
+        is DownloadJobStatus.PreparingFile -> DownloadStageTag(
+            label = "Preparing",
+            color = myColors.info,
+        )
+        is DownloadJobStatus.Retrying -> DownloadStageTag(
+            label = "Retrying",
+            color = myColors.error,
+        )
+        is DownloadJobStatus.Canceled -> if (ExceptionUtils.isNormalCancellation(status.e)) {
+            DownloadStageTag(
+                label = "Paused",
+                color = myColors.warning,
+            )
+        } else {
+            DownloadStageTag(
+                label = "Error",
+                color = myColors.error,
+            )
+        }
+        DownloadJobStatus.IDLE -> DownloadStageTag(
+            label = if (itemState.isWaiting) "Waiting" else myStringResource(Res.string.idle),
+            color = myColors.warning,
+        )
+        DownloadJobStatus.Resuming,
+        DownloadJobStatus.Downloading -> when {
+            processText != null && processText.startsWith("Seeding", ignoreCase = true) -> DownloadStageTag(
+                label = "Seeding",
+                color = myColors.info,
+            )
+            itemState.speed > 0L || hasReceivingPart -> DownloadStageTag(
+                label = myStringResource(Res.string.downloading),
+                color = myColors.success,
+            )
+            processText != null && processText.contains("Fetching", ignoreCase = true) -> DownloadStageTag(
+                label = "Fetching Metadata",
+                color = myColors.warning,
+            )
+            processText != null && processText.startsWith("Loading", ignoreCase = true) -> DownloadStageTag(
+                label = "Loading",
+                color = myColors.warning,
+            )
+            else -> DownloadStageTag(
+                label = myStringResource(Res.string.connecting),
+                color = myColors.warning,
+            )
+        }
+    }
+}
+
+@Composable
+private fun RenderConnectingBar(itemState: ProcessingDownloadItemState) {
+    val processText = itemState.processStatusText
+    val hasConnectingPart = itemState.parts.any { it.status == PartDownloadStatus.Connecting }
+    val stageFraction = when {
+        processText?.startsWith("Loading", ignoreCase = true) == true -> 0.25f
+        processText?.contains("Fetching", ignoreCase = true) == true -> 0.45f
+        hasConnectingPart -> 0.70f
+        else -> 0.35f
+    }
+    val animatedFraction by animateFloatAsState(
+        targetValue = stageFraction,
+        animationSpec = tween(300, easing = FastOutSlowInEasing),
+    )
+    Box(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(3.dp))
+            .height(4.dp)
+            .background(myColors.warning / 20)
+    ) {
+        Box(
+            Modifier
+                .background(myColors.warningGradient)
+                .fillMaxHeight()
+                .fillMaxWidth(animatedFraction)
+        )
+    }
+}
+
+@Composable
+private fun DownloadStatusTagRow(itemState: ProcessingDownloadItemState) {
+    val tag = resolveDownloadStageTag(itemState)
+    val tagShape = RoundedCornerShape(4.dp)
+    val speedUnit = LocalSpeedUnit.current
+    val summaryText = buildString {
+        itemState.percent?.let {
+            append("$it%")
+        }
+        if (itemState.status is DownloadJobStatus.IsActive) {
+            if (isNotEmpty()) append(" · ")
+            append(convertPositiveSpeedToHumanReadable(itemState.speed, speedUnit))
+        }
+    }
+    Row(
+        Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Row(
+            Modifier
+                .clip(tagShape)
+                .background(tag.color / 14)
+                .border(1.dp, tag.color / 35, tagShape)
+                .padding(horizontal = 6.dp, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Box(
+                Modifier
+                    .size(6.dp)
+                    .clip(CircleShape)
+                    .background(tag.color)
+            )
+            Spacer(Modifier.width(5.dp))
+            Text(
+                text = tag.label,
+                fontSize = myTextSizes.xs,
+                fontWeight = FontWeight.Medium,
+                color = tag.color,
+                maxLines = 1,
+            )
+        }
+        Spacer(Modifier.weight(1f))
+        if (summaryText.isNotEmpty()) {
+            Text(
+                text = summaryText,
+                fontSize = myTextSizes.xs,
+                color = myColors.dimText,
+                maxLines = 1,
+            )
+        }
+    }
+}
+
 @Composable
 private fun RenderProgressBar(itemState: IDownloadItemState) {
     val progress = when (itemState) {
@@ -237,10 +417,18 @@ private fun RenderProgressBar(itemState: IDownloadItemState) {
             else -> itemState.percent
         }
     }?.let {
-        it / 100f
+        (it / 100f).coerceIn(0f, 1f)
     }
 
     val status = itemState.statusOrFinished()
+    val processingState = itemState as? ProcessingDownloadItemState
+    val hasReceivingPart = processingState?.parts?.any {
+        it.status == PartDownloadStatus.ReceivingData
+    } == true
+    val isReceivingData = status is DownloadJobStatus.IsActive &&
+        ((processingState?.speed ?: 0L) > 0L || hasReceivingPart)
+    val isSeeding = processingState?.processStatusText?.startsWith("Seeding", ignoreCase = true) == true
+
     val background = when (status) {
         is DownloadJobStatus.Finished -> myColors.successGradient
         is DownloadJobStatus.Canceled -> if (ExceptionUtils.isNormalCancellation(status.e)) {
@@ -254,18 +442,22 @@ private fun RenderProgressBar(itemState: IDownloadItemState) {
         DownloadJobStatus.Finished -> myColors.successGradient
         is DownloadJobStatus.PreparingFile -> myColors.infoGradient
         DownloadJobStatus.Resuming,
-        DownloadJobStatus.Downloading,
-            -> myColors.primaryGradient
+        DownloadJobStatus.Downloading -> when {
+            progress == 1f -> myColors.successGradient
+            isSeeding -> myColors.infoGradient
+            isReceivingData -> myColors.primaryGradient
+            else -> myColors.warningGradient
+        }
     }
 
     Box(
         Modifier
             .fillMaxWidth()
-            .clip(androidx.compose.foundation.shape.RoundedCornerShape(3.dp))
+            .clip(RoundedCornerShape(3.dp))
             .height(5.dp)
             .background(myColors.onBackground / 15)
     ) {
-        progress?.let { progress ->
+        if (progress != null && progress > 0f) {
             Box(
                 Modifier
                     .background(background)
@@ -293,32 +485,6 @@ private fun RenderProgressBar(itemState: IDownloadItemState) {
                 }
             }
         }
-        if (progress == null && status is DownloadJobStatus.IsActive) {
-            val anim = rememberInfiniteTransition()
-            val shimmerAlpha by anim.animateFloat(
-                initialValue = 0.45f,
-                targetValue = 0.95f,
-                animationSpec = infiniteRepeatable(
-                    animation = tween(1000, easing = FastOutSlowInEasing),
-                    repeatMode = RepeatMode.Reverse
-                )
-            )
-            val fillPos by anim.animateFloat(
-                initialValue = 0.25f,
-                targetValue = 0.85f,
-                animationSpec = infiniteRepeatable(
-                    animation = tween(3500, easing = LinearOutSlowInEasing),
-                    repeatMode = RepeatMode.Reverse
-                )
-            )
-            Box(
-                Modifier
-                    .fillMaxHeight()
-                    .fillMaxWidth(fillPos)
-                    .background(background)
-                    .alpha(shimmerAlpha)
-            )
-        }
     }
 }
 
@@ -338,16 +504,6 @@ private fun RenderPartInfo(
         Column(
             Modifier.weight(1f)
         ) {
-            if (itemState.parts.isNotEmpty()) {
-                RenderParts(
-                    itemState.parts,
-                    Modifier
-                        .padding(horizontal = horizontalPadding)
-                        .height(4.dp)
-                        .clip(myShapes.defaultRounded)
-                        .background(myColors.onBackground / 15)
-                )
-            }
             Box(
                 Modifier.weight(1f)
             ) {
@@ -447,6 +603,30 @@ private fun RenderPartInfo(
                                     it.value.length?.let { length ->
                                         convertPositiveSizeToHumanReadable(length, LocalSizeUnit.current).rememberString()
                                     } ?: myStringResource(Res.string.unknown),
+                                )
+                            }
+                        }
+                    }
+                    if (listToShow.isEmpty()) {
+                        val emptyHint = when {
+                            itemState.parts.isEmpty() && itemState.status is DownloadJobStatus.IsActive ->
+                                "${myStringResource(Res.string.connecting)}..."
+                            onlyActiveParts && itemState.parts.isNotEmpty() -> {
+                                val allDone = itemState.parts.all { it.status == PartDownloadStatus.Completed }
+                                val label = if (allDone) Res.string.finished else Res.string.idle
+                                "${itemState.parts.size} · ${myStringResource(label)}"
+                            }
+                            else -> null
+                        }
+                        if (emptyHint != null) {
+                            WithContentAlpha(0.55f) {
+                                Text(
+                                    text = emptyHint,
+                                    fontSize = myTextSizes.sm,
+                                    modifier = Modifier
+                                        .align(Alignment.Center)
+                                        .padding(horizontal = horizontalPadding),
+                                    maxLines = 1,
                                 )
                             }
                         }
@@ -567,47 +747,13 @@ private fun StageProgressBar(percent: Int?) {
 
 @Composable
 private fun IndeterminateStageBar() {
-    val anim = rememberInfiniteTransition()
-    val duration = 1400
-    val endPos by anim.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(duration), RepeatMode.Restart),
-    )
-    val headWidth by anim.animateFloat(
-        initialValue = 6f,
-        targetValue = 22f,
-        animationSpec = infiniteRepeatable(
-            keyframes {
-                durationMillis = duration
-                6f atFraction 0f
-                22f atFraction 0.4f
-                6f atFraction 1f
-            },
-            repeatMode = RepeatMode.Restart,
-        ),
-    )
     Box(
         Modifier
-            .fillMaxWidth()
-            .height(4.dp)
+            .fillMaxWidth(0.9f)
+            .height(6.dp)
             .clip(myShapes.defaultRounded)
             .background(myColors.onBackground / 15)
-    ) {
-        Box(
-            Modifier
-                .fillMaxHeight()
-                .fillMaxWidth(endPos)
-        ) {
-            Box(
-                Modifier
-                    .background(myColors.primaryGradient)
-                    .fillMaxHeight()
-                    .align(Alignment.CenterEnd)
-                    .fillMaxWidth(headWidth)
-            )
-        }
-    }
+    )
 }
 
 sealed class PartInfoCells : TableCell<IndexedValue<UiPart>> {

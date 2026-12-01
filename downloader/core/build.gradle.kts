@@ -23,6 +23,21 @@ kotlin {
                 api(libs.okhttp.coroutines)
                 implementation(project(":shared:utils"))
                 api("io.lindstrom:m3u8-parser:0.29")
+                api("org.libtorrent4j:libtorrent4j:2.1.0-35")
+            }
+        }
+        val desktopMain by getting {
+            dependencies {
+                implementation("org.libtorrent4j:libtorrent4j-linux:2.1.0-35")
+                implementation("org.libtorrent4j:libtorrent4j-windows:2.1.0-35")
+                implementation("org.libtorrent4j:libtorrent4j-macos:2.1.0-35")
+            }
+        }
+        val androidMain by getting {
+            dependencies {
+                implementation("org.libtorrent4j:libtorrent4j-android-arm64:2.1.0-35")
+                implementation("org.libtorrent4j:libtorrent4j-android-arm:2.1.0-35")
+                implementation("org.libtorrent4j:libtorrent4j-android-x86_64:2.1.0-35")
             }
         }
     }

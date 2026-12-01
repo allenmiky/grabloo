@@ -52,6 +52,7 @@ abstract class NewDownloadUiChecker<
     val downloadSize: StateFlow<TDownloadSize?> = linkChecker.downloadSize
 
     val gettingResponseInfo = linkChecker.isLoading
+    val linkCheckProgress = linkChecker.progress
     val responseResult = linkChecker.responseResult
     val responseInfo = linkChecker.responseInfo
     val lastErrorReason = responseResult.map { result ->

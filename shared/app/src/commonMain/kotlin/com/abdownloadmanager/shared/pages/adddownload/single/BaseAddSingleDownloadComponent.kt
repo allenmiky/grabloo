@@ -242,6 +242,7 @@ abstract class BaseAddSingleDownloadComponent(
     private val isDuplicate = downloadChecker.isDuplicate
 
     val isLinkLoading = downloadChecker.gettingResponseInfo
+    val linkCheckProgress = downloadChecker.linkCheckProgress
     val checkResponseResult = downloadChecker.responseResult
     val lastError = downloadChecker.lastErrorReason
 

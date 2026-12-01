@@ -80,7 +80,8 @@ fun AddDownloadPage(
         Column(
             Modifier
                 .fillMaxHeight()
-                .width(IntrinsicSize.Max)
+                // Removing IntrinsicSize.Max here: it makes Compose measure the
+                // nested fast-scrollbar with Int.MAX_VALUE height and crashes.
                 .widthIn(max = 460.dp)
                 .fillMaxWidth()
         ) {
@@ -596,7 +597,33 @@ fun RenderFileTypeAndSize(
             }
         ) { loading ->
             if (loading) {
-                LoadingIndicator(iconModifier)
+                val progress by component.linkCheckProgress.collectAsState()
+                Column(Modifier.fillMaxWidth()) {
+                    Text(
+                        text = progress?.message ?: "Checking link...",
+                        fontSize = myTextSizes.sm,
+                        color = myColors.onBackground / 70,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    Box(
+                        Modifier
+                            .fillMaxWidth()
+                            .height(4.dp)
+                            .clip(myShapes.defaultRounded)
+                            .background(myColors.onBackground / 10)
+                    ) {
+                        val fraction = (progress?.fraction ?: 0f).coerceIn(0f, 1f)
+                        if (fraction > 0f) {
+                            Box(
+                                Modifier
+                                    .fillMaxWidth(fraction)
+                                    .fillMaxHeight()
+                                    .clip(myShapes.defaultRounded)
+                                    .background(myColors.primary)
+                            )
+                        }
+                    }
+                }
             } else {
 //                val extension = getExtension(fileInfo?.fileName ?: usersSetFileName) ?: "unknown"
                 val downloadItem by component.downloadItem.collectAsState()

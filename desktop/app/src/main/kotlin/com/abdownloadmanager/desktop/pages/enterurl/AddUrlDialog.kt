@@ -15,6 +15,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -23,6 +24,7 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
@@ -32,6 +34,7 @@ import androidx.compose.ui.window.v2.WindowSizeProvider
 import androidx.compose.ui.window.v2.rememberDialogState
 import com.abdownloadmanager.desktop.pages.addDownload.single.*
 import com.abdownloadmanager.desktop.pages.addDownload.shared.*
+import com.abdownloadmanager.desktop.ui.util.pickTorrentFilePath
 import com.abdownloadmanager.desktop.window.custom.BaseOptionDialog
 import com.abdownloadmanager.desktop.window.moveSafe
 import com.abdownloadmanager.resources.Res
@@ -71,6 +74,7 @@ import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 import kotlinx.coroutines.selects.select
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import java.awt.MouseInfo
 import com.abdownloadmanager.shared.ui.widget.*
@@ -92,6 +96,18 @@ fun AddUrlDialog(
     onDismiss: () -> Unit,
 ) {
     val linkFocus = remember { FocusRequester() }
+    val coroutineScope = rememberCoroutineScope()
+    // The native picker steals focus from this dialog. BaseOptionDialog closes on
+    // focus loss and stays alwaysOnTop, which hid the file picker behind this dialog.
+    var isPickingTorrentFile by remember { mutableStateOf(false) }
+    // Safety net: if the native picker never answers (portal error), allow the
+    // dialog to restore alwaysOnTop & close-on-focus-loss after a few minutes.
+    LaunchedEffect(isPickingTorrentFile) {
+        if (isPickingTorrentFile) {
+            delay(5.minutes)
+            isPickingTorrentFile = false
+        }
+    }
     LaunchedEffect(Unit) {
         linkFocus.requestFocus()
         component.onPageOpen()
@@ -114,7 +130,21 @@ fun AddUrlDialog(
         onCloseRequest = onDismiss,
         state = state,
         resizeable = false,
+        closeOnFocusLoss = !isPickingTorrentFile,
+        alwaysOnTop = !isPickingTorrentFile,
     ) {
+        fun openTorrentFilePicker() {
+            isPickingTorrentFile = true
+            window.isAlwaysOnTop = false
+            coroutineScope.launch {
+                val path = pickTorrentFilePath()
+                isPickingTorrentFile = false
+                window.isAlwaysOnTop = true
+                window.toFront()
+                window.requestFocus()
+                path?.let(component::setLinks)
+            }
+        }
         LaunchedEffect(window) {
             window.moveSafe(
                 MouseInfo.getPointerInfo().location.run {
@@ -139,7 +169,8 @@ fun AddUrlDialog(
                         )
                     )
                 )
-                .width(IntrinsicSize.Max)
+                // Intrinsic width makes Compose measure the nested fast-scrollbar
+                // with Int.MAX_VALUE height, which crashes on desktop.
                 .widthIn(min = 380.dp, max = 460.dp)
                 .heightIn(max = 560.dp)
         ) {
@@ -174,16 +205,39 @@ fun AddUrlDialog(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             FormLabel(myStringResource(Res.string.links_one_per_line))
-                            ActionButton(
-                                text = myStringResource(Res.string.paste),
-                                modifier = Modifier.defaultMinSize(minWidth = 56.dp),
-                                onClick = {
-                                    component.setLinks(
-                                        ClipboardUtil.read()
-                                            .orEmpty()
-                                    )
-                                },
-                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                ActionButton(
+                                    text = myStringResource(Res.string.paste),
+                                    modifier = Modifier.defaultMinSize(minWidth = 56.dp),
+                                    onClick = {
+                                        component.setLinks(
+                                            ClipboardUtil.read()
+                                                .orEmpty()
+                                        )
+                                    },
+                                )
+                                ActionButton(
+                                    text = "Add Torrent",
+                                    modifier = Modifier.defaultMinSize(minWidth = 76.dp),
+                                    backgroundColor = SolidColor(myColors.success),
+                                    hoverBackgroundColor = SolidColor(myColors.success.darker()),
+                                    borderColor = SolidColor(myColors.success),
+                                    contentColor = myColors.onSuccess,
+                                    contentPadding = PaddingValues(vertical = 3.dp, horizontal = 10.dp),
+                                    start = {
+                                        MyIcon(
+                                            icon = MyIcons.add,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(13.dp),
+                                            tint = myColors.onSuccess,
+                                        )
+                                        Spacer(Modifier.width(5.dp))
+                                    },
+                                    onClick = {
+                                        openTorrentFilePicker()
+                                    },
+                                )
+                            }
                         }
                         Spacer(Modifier.height(6.dp))
                         UrlTextArea(
@@ -325,6 +379,9 @@ class AddUrlDialogComponent(
                 _errorText.value = if (urlList.isNotEmpty() && !hasValidUrl) {
                     Res.string.invalid_url.asStringSource()
                 } else null
+                if (urlList.size == 1 && hasValidUrl && (_name.value.isBlank() || _name.value == "download")) {
+                    nameOf(urlList.first())?.let { _name.value = it }
+                }
             }
             .launchIn(scope)
     }
@@ -365,10 +422,18 @@ class AddUrlDialogComponent(
             } else {
                 nameOf(url) ?: "download"
             }
-            AddDownloadCredentialsInUiProps(
-                credentials = HttpDownloadCredentials(
+            val creds = if (ir.amirab.downloader.downloaditem.torrent.TorrentDownloadCredentials.isTorrentOrMagnetLink(url)) {
+                ir.amirab.downloader.downloaditem.torrent.TorrentDownloadCredentials(
                     link = url,
-                ),
+                    infoHash = if (ir.amirab.downloader.downloaditem.torrent.TorrentDownloadCredentials.isMagnetLink(url)) {
+                        ir.amirab.downloader.downloaditem.torrent.TorrentSessionHolder.extractMagnetInfoHash(url)
+                    } else null,
+                )
+            } else {
+                HttpDownloadCredentials(link = url)
+            }
+            AddDownloadCredentialsInUiProps(
+                credentials = creds,
                 extraConfig = AddDownloadCredentialsInUiProps.Configs(
                     suggestedName = fileName,
                 ),
@@ -392,10 +457,15 @@ class AddUrlDialogComponent(
     }
 
     private fun isValidUrl(url: String): Boolean {
-        return url.startsWith("http://") || url.startsWith("https://")
+        return url.startsWith("http://") ||
+            url.startsWith("https://") ||
+            ir.amirab.downloader.downloaditem.torrent.TorrentDownloadCredentials.isTorrentOrMagnetLink(url)
     }
 
     private fun nameOf(url: String): String? {
+        if (ir.amirab.downloader.downloaditem.torrent.TorrentDownloadCredentials.isMagnetLink(url)) {
+            return ir.amirab.downloader.downloaditem.torrent.TorrentSessionHolder.extractMagnetDisplayName(url)
+        }
         try {
             // new URL(String) is deprecated since Java 20; URI is the supported way to parse.
             return java.net.URI(url).toURL().path.split('/').last().takeIf { it.isNotBlank() }

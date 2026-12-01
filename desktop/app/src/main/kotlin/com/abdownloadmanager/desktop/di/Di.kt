@@ -51,7 +51,10 @@ import com.abdownloadmanager.shared.binarymanager.BinaryDownloadService
 import com.abdownloadmanager.shared.downloaderinui.DownloaderInUiRegistry
 import com.abdownloadmanager.shared.downloaderinui.hls.HLSDownloaderInUi
 import com.abdownloadmanager.shared.downloaderinui.http.HttpDownloaderInUi
+import com.abdownloadmanager.shared.downloaderinui.torrent.TorrentDownloaderInUi
 import com.abdownloadmanager.shared.downloaderinui.yt_dlp.YtDlpDownloaderInUi
+import ir.amirab.downloader.downloaditem.torrent.TorrentDownloader
+import ir.amirab.downloader.downloaditem.torrent.TorrentSessionHolder
 import com.abdownloadmanager.shared.pagemanager.SettingsPageManager
 import com.abdownloadmanager.shared.repository.BaseAppRepository
 import com.abdownloadmanager.shared.storage.appsettings.BaseAppSettingsStorage
@@ -254,7 +257,17 @@ val downloaderModule = module {
         YtDlpDownloaderInUi(get(), get(), get())
     }
     single {
+        TorrentSessionHolder(inject())
+    }
+    single {
+        TorrentDownloader(get())
+    }
+    single {
+        TorrentDownloaderInUi(get(), get(), get())
+    }
+    single {
         DownloaderInUiRegistry().apply {
+            add(get<TorrentDownloaderInUi>())
             add(get<YtDlpDownloaderInUi>())
             add(get<HLSDownloaderInUi>())
             add(get<HttpDownloaderInUi>())
@@ -262,6 +275,7 @@ val downloaderModule = module {
     }.bind<DownloadItemStateFactory<IDownloadItem, DownloadJob>>()
     single {
         DownloaderRegistry().apply {
+            add(get<TorrentDownloader>())
             add(get<YtDlpDownloader>())
             add(get<HLSDownloader>())
             add(get<HttpDownloader>())

@@ -363,10 +363,18 @@ class AddUrlDialogComponent(
             } else {
                 nameOf(url) ?: "download"
             }
-            AddDownloadCredentialsInUiProps(
-                credentials = HttpDownloadCredentials(
+            val creds = if (ir.amirab.downloader.downloaditem.torrent.TorrentDownloadCredentials.isTorrentOrMagnetLink(url)) {
+                ir.amirab.downloader.downloaditem.torrent.TorrentDownloadCredentials(
                     link = url,
-                ),
+                    infoHash = if (ir.amirab.downloader.downloaditem.torrent.TorrentDownloadCredentials.isMagnetLink(url)) {
+                        ir.amirab.downloader.downloaditem.torrent.TorrentSessionHolder.extractMagnetInfoHash(url)
+                    } else null,
+                )
+            } else {
+                HttpDownloadCredentials(link = url)
+            }
+            AddDownloadCredentialsInUiProps(
+                credentials = creds,
                 extraConfig = AddDownloadCredentialsInUiProps.Configs(
                     suggestedName = fileName,
                 ),
@@ -390,10 +398,15 @@ class AddUrlDialogComponent(
     }
 
     private fun isValidUrl(url: String): Boolean {
-        return url.startsWith("http://") || url.startsWith("https://")
+        return url.startsWith("http://") ||
+            url.startsWith("https://") ||
+            ir.amirab.downloader.downloaditem.torrent.TorrentDownloadCredentials.isTorrentOrMagnetLink(url)
     }
 
     private fun nameOf(url: String): String? {
+        if (ir.amirab.downloader.downloaditem.torrent.TorrentDownloadCredentials.isMagnetLink(url)) {
+            return ir.amirab.downloader.downloaditem.torrent.TorrentSessionHolder.extractMagnetDisplayName(url)
+        }
         try {
             return java.net.URL(url).path.split('/').last().takeIf { it.isNotBlank() }
         } catch (e: Exception) {
