@@ -2,7 +2,6 @@ package com.abdownloadmanager.shared.downloaderinui.yt_dlp
 
 import com.abdownloadmanager.shared.downloaderinui.DownloadSize
 import com.abdownloadmanager.shared.downloaderinui.LinkChecker
-import com.abdownloadmanager.shared.downloaderinui.yt_dlp.add.YtDlpUrlPatterns
 import com.abdownloadmanager.shared.util.FilenameFixer
 import ir.amirab.downloader.downloaditem.yt_dlp.YtDlpCli
 import ir.amirab.downloader.downloaditem.yt_dlp.YtDlpDownloadCredentials
@@ -43,16 +42,16 @@ class YtDlpLinkChecker(
                 "$fixed.$ext"
             }
         } else {
-            HttpUrlUtils.extractNameFromLink(credentials.value.link)?.let(FilenameFixer::fix)
+            credentials.value.title
+                ?.takeIf { it.isNotBlank() }
+                ?.let(FilenameFixer::fix)
+                ?: HttpUrlUtils.extractNameFromLink(credentials.value.link)?.let(FilenameFixer::fix)
         }
         _suggestedName.value = fixedName
         _contentLength.value = responseInfo?.fileSize?.takeIf { it > 0 }
     }
 
     override suspend fun actualCheck(credentials: YtDlpDownloadCredentials): YtDlpResponseInfo {
-        if (!YtDlpUrlPatterns.isYtDlpSupported(credentials.link)) {
-            throw IllegalArgumentException("This link is not supported by yt-dlp")
-        }
         return YtDlpCli.fetchVideoInfo(
             binaryPath = Binaries.getYtDlpPath(binDir),
             link = credentials.link,
