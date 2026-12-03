@@ -12,6 +12,7 @@ import ir.amirab.downloader.downloaditem.IDownloadItem
 import ir.amirab.downloader.exception.DownloadValidationException
 import ir.amirab.downloader.exception.TooManyErrorException
 import ir.amirab.downloader.utils.ExceptionUtils
+import ir.amirab.downloader.utils.FileNameUtil
 import ir.amirab.downloader.utils.printStackIfNOtUsual
 import ir.amirab.util.tryLocked
 import kotlinx.coroutines.CoroutineScope
@@ -377,20 +378,43 @@ class YtDlpDownloadJob(
             saveState()
         }
 
-        // Ensure the destination file name has a proper media extension.
-        // If the download was added without an extension (e.g. YouTube video title only),
-        // determine the right container extension and apply it so the OS, media players,
-        // and FFmpeg muxer all recognize the file.
+        // Ensure the destination file name has a real title (upgrade generic/placeholder names
+        // like "watch" or "playlist.mp4" once yt-dlp provides info.title) and a proper media
+        // extension so the OS, media players, and FFmpeg muxer all recognize the file.
         val targetExt = determineTargetExtension(vStream, aStream)
+        val upgradedBaseName = if (
+            FileNameUtil.isGenericMediaName(downloadItem.name) &&
+            !FileNameUtil.isGenericMediaName(info.title)
+        ) {
+            info.title
+                .replace(Regex("""[<>:"/\\|?*\u0000-\u001F]"""), "_")
+                .replace(Regex("""\s+"""), " ")
+                .trim(' ', '.')
+                .ifBlank { null }
+        } else null
+
         val currentExt = requestedOutput.extension.lowercase()
-        val finalOutput = if (currentExt in knownMediaExtensions) {
-            requestedOutput
-        } else {
-            val newFile = File(
-                requestedOutput.parentFile ?: File(downloadItem.folder),
-                "${requestedOutput.name}.$targetExt"
-            )
-            applyResolvedOutput(newFile)
+        val finalOutput = when {
+            upgradedBaseName != null -> {
+                val safeName = if (upgradedBaseName.endsWith(".$targetExt", ignoreCase = true)) {
+                    upgradedBaseName
+                } else {
+                    "$upgradedBaseName.$targetExt"
+                }
+                val newFile = File(
+                    requestedOutput.parentFile ?: File(downloadItem.folder),
+                    safeName,
+                )
+                applyResolvedOutput(newFile)
+            }
+            currentExt in knownMediaExtensions -> requestedOutput
+            else -> {
+                val newFile = File(
+                    requestedOutput.parentFile ?: File(downloadItem.folder),
+                    "${requestedOutput.name}.$targetExt"
+                )
+                applyResolvedOutput(newFile)
+            }
         }
 
         if (vStream != null && aStream != null && vStream != aStream) {

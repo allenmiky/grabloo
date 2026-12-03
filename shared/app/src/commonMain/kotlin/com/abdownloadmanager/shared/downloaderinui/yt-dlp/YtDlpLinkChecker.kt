@@ -6,6 +6,7 @@ import com.abdownloadmanager.shared.util.FilenameFixer
 import ir.amirab.downloader.downloaditem.yt_dlp.YtDlpCli
 import ir.amirab.downloader.downloaditem.yt_dlp.YtDlpDownloadCredentials
 import ir.amirab.downloader.downloaditem.yt_dlp.YtDlpFormat
+import ir.amirab.downloader.utils.FileNameUtil
 import ir.amirab.util.HttpUrlUtils
 import ir.amirab.util.binarymanager.Binaries
 import ir.amirab.util.flow.mapStateFlow
@@ -29,26 +30,38 @@ class YtDlpLinkChecker(
     }
 
     override fun infoUpdated(responseInfo: YtDlpResponseInfo?) {
-        val rawTitle = responseInfo?.title?.takeIf { it.isNotBlank() }
-        val fixedName = if (rawTitle != null) {
-            val fixed = FilenameFixer.fix(rawTitle)
-            val ext = responseInfo.requestedFormats.firstOrNull { it.hasVideo }?.extension
-                ?: responseInfo.formats.firstOrNull { it.hasVideo }?.extension
-                ?: "mp4"
-            val currentExt = fixed.substringAfterLast('.', "").lowercase()
-            if (currentExt in listOf("mp4", "mkv", "webm", "avi", "mov", "m4a", "mp3")) {
-                fixed
-            } else {
-                "$fixed.$ext"
+        val rawTitle = responseInfo?.title
+            ?.trim()
+            ?.takeIf { it.isNotBlank() && !FileNameUtil.isGenericMediaName(it) }
+        val credTitle = credentials.value.title
+            ?.trim()
+            ?.takeIf { it.isNotBlank() && !FileNameUtil.isGenericMediaName(it) }
+        val preferredBase = rawTitle ?: credTitle
+        val fixedName = when {
+            preferredBase != null && responseInfo != null -> {
+                ensureMediaExtension(FilenameFixer.fix(preferredBase), responseInfo)
             }
-        } else {
-            credentials.value.title
-                ?.takeIf { it.isNotBlank() }
-                ?.let(FilenameFixer::fix)
-                ?: HttpUrlUtils.extractNameFromLink(credentials.value.link)?.let(FilenameFixer::fix)
+            credTitle != null -> {
+                FilenameFixer.fix(credTitle)
+            }
+            else -> {
+                HttpUrlUtils.extractNameFromLink(credentials.value.link)?.let(FilenameFixer::fix)
+            }
         }
         _suggestedName.value = fixedName
         _contentLength.value = responseInfo?.fileSize?.takeIf { it > 0 }
+    }
+
+    private fun ensureMediaExtension(fixed: String, responseInfo: YtDlpResponseInfo): String {
+        val ext = responseInfo.requestedFormats.firstOrNull { it.hasVideo }?.extension
+            ?: responseInfo.formats.firstOrNull { it.hasVideo }?.extension
+            ?: "mp4"
+        val currentExt = fixed.substringAfterLast('.', "").lowercase()
+        return if (currentExt in MEDIA_EXTENSIONS) {
+            fixed
+        } else {
+            "$fixed.$ext"
+        }
     }
 
     override suspend fun actualCheck(credentials: YtDlpDownloadCredentials): YtDlpResponseInfo {
@@ -76,5 +89,9 @@ class YtDlpLinkChecker(
             merged["User-Agent"] = userAgent
         }
         return merged.takeIf { it.isNotEmpty() }
+    }
+
+    private companion object {
+        val MEDIA_EXTENSIONS = setOf("mp4", "mkv", "webm", "avi", "mov", "m4v", "m4a", "mp3", "opus")
     }
 }

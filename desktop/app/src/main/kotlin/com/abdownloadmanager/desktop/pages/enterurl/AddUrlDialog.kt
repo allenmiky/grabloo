@@ -340,6 +340,7 @@ class AddUrlDialogComponent(
 
     private val _name = MutableStateFlow("")
     val name = _name.asStateFlow()
+    private var lastAutoFilledName: String? = null
 
     private val _folder = MutableStateFlow(appRepository.saveLocation.value)
     val folder = _folder.asStateFlow()
@@ -379,8 +380,10 @@ class AddUrlDialogComponent(
                 _errorText.value = if (urlList.isNotEmpty() && !hasValidUrl) {
                     Res.string.invalid_url.asStringSource()
                 } else null
-                if (urlList.size == 1 && hasValidUrl && (_name.value.isBlank() || _name.value == "download")) {
-                    nameOf(urlList.first())?.let { _name.value = it }
+                if (urlList.size == 1 && hasValidUrl && (_name.value.isBlank() || _name.value == "download" || _name.value == lastAutoFilledName)) {
+                    val autoName = nameOf(urlList.first())
+                    lastAutoFilledName = autoName
+                    _name.value = autoName.orEmpty()
                 }
             }
             .launchIn(scope)
@@ -391,6 +394,7 @@ class AddUrlDialogComponent(
     }
 
     fun setName(text: String) {
+        lastAutoFilledName = null
         _name.value = text.toSingleLine()
     }
 
@@ -420,17 +424,23 @@ class AddUrlDialogComponent(
             val fileName = if (urlList.size == 1 && _name.value.isNotBlank()) {
                 _name.value
             } else {
-                nameOf(url) ?: "download"
+                nameOf(url)
             }
-            val creds = if (ir.amirab.downloader.downloaditem.torrent.TorrentDownloadCredentials.isTorrentOrMagnetLink(url)) {
-                ir.amirab.downloader.downloaditem.torrent.TorrentDownloadCredentials(
-                    link = url,
-                    infoHash = if (ir.amirab.downloader.downloaditem.torrent.TorrentDownloadCredentials.isMagnetLink(url)) {
-                        ir.amirab.downloader.downloaditem.torrent.TorrentSessionHolder.extractMagnetInfoHash(url)
-                    } else null,
-                )
-            } else {
-                HttpDownloadCredentials(link = url)
+            val creds = when {
+                ir.amirab.downloader.downloaditem.torrent.TorrentDownloadCredentials.isTorrentOrMagnetLink(url) -> {
+                    ir.amirab.downloader.downloaditem.torrent.TorrentDownloadCredentials(
+                        link = url,
+                        infoHash = if (ir.amirab.downloader.downloaditem.torrent.TorrentDownloadCredentials.isMagnetLink(url)) {
+                            ir.amirab.downloader.downloaditem.torrent.TorrentSessionHolder.extractMagnetInfoHash(url)
+                        } else null,
+                    )
+                }
+                com.abdownloadmanager.shared.downloaderinui.yt_dlp.add.YtDlpUrlPatterns.isYtDlpSupported(url) -> {
+                    ir.amirab.downloader.downloaditem.yt_dlp.YtDlpDownloadCredentials(link = url)
+                }
+                else -> {
+                    HttpDownloadCredentials(link = url)
+                }
             }
             AddDownloadCredentialsInUiProps(
                 credentials = creds,
@@ -466,11 +476,12 @@ class AddUrlDialogComponent(
         if (ir.amirab.downloader.downloaditem.torrent.TorrentDownloadCredentials.isMagnetLink(url)) {
             return ir.amirab.downloader.downloaditem.torrent.TorrentSessionHolder.extractMagnetDisplayName(url)
         }
-        try {
-            // new URL(String) is deprecated since Java 20; URI is the supported way to parse.
-            return java.net.URI(url).toURL().path.split('/').last().takeIf { it.isNotBlank() }
+        return try {
+            val extracted = ir.amirab.util.HttpUrlUtils.extractNameFromLink(url)
+                ?.takeIf { it.isNotBlank() && !ir.amirab.downloader.utils.FileNameUtil.isGenericMediaName(it) }
+            extracted
         } catch (e: Exception) {
-            return null
+            null
         }
     }
 

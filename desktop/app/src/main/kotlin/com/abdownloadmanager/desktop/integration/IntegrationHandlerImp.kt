@@ -11,7 +11,9 @@ import com.abdownloadmanager.shared.pages.adddownload.ImportOptions
 import com.abdownloadmanager.shared.pages.adddownload.SilentImportOptions
 import com.abdownloadmanager.shared.downloaderinui.yt_dlp.add.YtDlpUrlPatterns
 import com.abdownloadmanager.shared.util.DownloadSystem
+import com.abdownloadmanager.shared.util.FilenameFixer
 import ir.amirab.downloader.NewDownloadItemProps
+import ir.amirab.util.HttpUrlUtils
 import ir.amirab.downloader.connection.proxy.Proxy
 import ir.amirab.downloader.connection.proxy.ProxyType
 import ir.amirab.downloader.downloaditem.EmptyContext
@@ -61,12 +63,17 @@ class IntegrationHandlerImp : IntegrationHandler, KoinComponent {
         val downloaderInUi = downloaderInUiRegistry.getDownloaderOf(
             addDownloaderInUiProps.credentials
         ) ?: error("Downloader for ${addDownloaderInUiProps.credentials::class.qualifiedName} not found")
+        val resolvedName = task.name?.takeIf { it.isNotBlank() }
+            ?: addDownloaderInUiProps.extraConfig.getAndFixSuggestedName()?.takeIf { it.isNotBlank() }
+            ?: HttpUrlUtils.extractNameFromLink(task.downloadSource.link)
+                ?.takeIf { it.isNotBlank() }
+                ?.let(FilenameFixer::fix)
+            ?: "download"
         val downloadItem = downloaderInUi.createBareDownloadItem(
             addDownloaderInUiProps.credentials,
             basicDownloadItem = BasicDownloadItem(
                 folder = task.folder ?: appSettings.saveLocation.value,
-                name = task.name ?: addDownloaderInUiProps.extraConfig.suggestedName
-                ?: task.downloadSource.link.substringAfterLast("/"),
+                name = resolvedName,
             ),
         )
         val id = downloadSystem.addDownload(
@@ -100,6 +107,7 @@ class IntegrationHandlerImp : IntegrationHandler, KoinComponent {
                 is HLSDownloadCredentialsFromIntegration -> it.browserProxy.toDownloaderProxy()
                 is YtDlpDownloadCredentialsFromIntegration -> it.browserProxy.toDownloaderProxy()
             }
+            val cleanSuggestedName = it.suggestedName?.trim()?.takeIf { s -> s.isNotEmpty() }
             val credentials = when (it) {
                 is HttpDownloadCredentialsFromIntegration -> {
                     // Detect yt-dlp supported URLs (YouTube, Vimeo, Twitch, etc.)
@@ -108,7 +116,7 @@ class IntegrationHandlerImp : IntegrationHandler, KoinComponent {
                             link = it.link,
                             headers = it.headers,
                             downloadPage = it.downloadPage,
-                            title = it.suggestedName,
+                            title = cleanSuggestedName,
                             browserProxy = browserProxy,
                         )
                     } else {
@@ -135,7 +143,7 @@ class IntegrationHandlerImp : IntegrationHandler, KoinComponent {
                         link = it.link,
                         headers = it.headers,
                         downloadPage = it.downloadPage,
-                        title = it.title ?: it.suggestedName,
+                        title = it.title?.trim()?.takeIf { s -> s.isNotEmpty() } ?: cleanSuggestedName,
                         thumbnailUrl = it.thumbnailUrl,
                         ytCookies = it.ytCookies,
                         browserProxy = browserProxy,
@@ -145,7 +153,7 @@ class IntegrationHandlerImp : IntegrationHandler, KoinComponent {
             return AddDownloadCredentialsInUiProps(
                 credentials = credentials,
                 extraConfig = AddDownloadCredentialsInUiProps.Configs(
-                    suggestedName = it.suggestedName,
+                    suggestedName = cleanSuggestedName,
                 )
             )
         }

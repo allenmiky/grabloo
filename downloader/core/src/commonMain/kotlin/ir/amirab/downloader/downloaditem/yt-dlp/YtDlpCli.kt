@@ -195,7 +195,7 @@ object YtDlpCli {
             else -> emptyList()
         }
         return YtDlpVideoInfo(
-            title = root.textOrNull("title").orEmpty().ifBlank { link },
+            title = root.textOrNull("title")?.trim().orEmpty(),
             duration = root.numberOrNull("duration")?.toDouble(),
             // requested_formats is only filled for the formats that will really be downloaded,
             // summing "formats" would add up every quality that yt-dlp knows about.

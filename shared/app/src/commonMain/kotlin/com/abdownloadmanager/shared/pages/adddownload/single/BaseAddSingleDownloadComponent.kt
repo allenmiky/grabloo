@@ -182,7 +182,7 @@ abstract class BaseAddSingleDownloadComponent(
     fun setName(name: String) {
         val refinedName = name
             .toSingleLine()
-        downloadChecker.name.update { refinedName }
+        downloadChecker.setUserEditedName(refinedName)
     }
 
     fun setOnDuplicateStrategy(onDuplicateStrategy: OnDuplicateStrategy) {
