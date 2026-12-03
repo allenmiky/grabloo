@@ -2,6 +2,7 @@ package ir.amirab.downloader.downloaditem.yt_dlp
 
 import arrow.core.Option
 import arrow.core.getOrElse
+import ir.amirab.downloader.connection.proxy.Proxy
 import ir.amirab.downloader.downloaditem.DownloadStatus
 import ir.amirab.downloader.downloaditem.IDownloadCredentials
 import ir.amirab.downloader.downloaditem.IDownloadItem
@@ -31,6 +32,7 @@ data class YtDlpDownloadItem(
     override var username: String? = null,
     override var password: String? = null,
     override var userAgent: String? = null,
+    override var browserProxy: Proxy? = null,
     var selectedFormatId: String? = null,
     override var title: String? = null,
     override var thumbnailUrl: String? = null,
@@ -126,6 +128,7 @@ data class YtDlpDownloadItem(
                 password = credentials.password,
                 downloadPage = credentials.downloadPage,
                 userAgent = credentials.userAgent,
+                browserProxy = credentials.browserProxy,
                 id = id,
                 folder = folder,
                 name = name,
@@ -154,6 +157,7 @@ private fun YtDlpDownloadItem.withYtDlpCredentials(credentials: IHttpBasedDownlo
     password = credentials.password
     downloadPage = credentials.downloadPage
     userAgent = credentials.userAgent
+    browserProxy = credentials.browserProxy
 }
 
 fun YtDlpDownloadItem.applyFrom(other: YtDlpDownloadItem) {
@@ -163,6 +167,7 @@ fun YtDlpDownloadItem.applyFrom(other: YtDlpDownloadItem) {
     password = other.password
     downloadPage = other.downloadPage
     userAgent = other.userAgent
+    browserProxy = other.browserProxy
 
     id = other.id
     folder = other.folder

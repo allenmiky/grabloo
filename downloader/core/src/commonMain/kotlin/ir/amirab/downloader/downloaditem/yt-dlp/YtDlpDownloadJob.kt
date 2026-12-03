@@ -27,8 +27,12 @@ import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import ir.amirab.downloader.connection.HttpDownloaderClient
+import ir.amirab.downloader.connection.proxy.ProxyType
+import ir.amirab.downloader.downloaditem.hls.HLSDownloadItem
+import ir.amirab.downloader.downloaditem.hls.HLSDownloadJob
 import ir.amirab.downloader.downloaditem.http.HttpDownloadItem
 import ir.amirab.downloader.downloaditem.http.HttpDownloadJob
+import ir.amirab.downloader.part.MediaSegment
 import ir.amirab.downloader.part.RangedPart
 import ir.amirab.downloader.part.RangedParts
 import ir.amirab.util.platform.Platform
@@ -85,6 +89,19 @@ class YtDlpDownloadJob(
 ) {
     private val binDir: File = Binaries.getBinDir(downloadManager.downloadDataFolder)
 
+    /** Egress proxy captured from the browser, in yt-dlp's URL syntax. */
+    private val browserProxyUrl: String? = downloadItem.browserProxy?.let { proxy ->
+        val scheme = if (proxy.type == ProxyType.SOCKS) "socks5" else "http"
+        val user = proxy.username?.takeIf { it.isNotBlank() }
+        val auth = if (user != null) {
+            val pass = java.net.URLEncoder.encode(proxy.password.orEmpty(), "UTF-8")
+            "${java.net.URLEncoder.encode(user, "UTF-8")}:$pass@"
+        } else {
+            ""
+        }
+        "$scheme://$auth${proxy.host}:${proxy.port}"
+    }
+
     @Volatile
     private var destination: SimpleDownloadDestination? = null
 
@@ -92,8 +109,15 @@ class YtDlpDownloadJob(
     val partsFlow = _parts.asStateFlow()
     fun getParts(): List<RangedPart> = _parts.value
 
+    private val _hlsParts = MutableStateFlow<List<MediaSegment>>(emptyList())
+    val hlsPartsFlow = _hlsParts.asStateFlow()
+    fun getHlsParts(): List<MediaSegment> = _hlsParts.value
+
     @Volatile
     private var activeHttpJob: HttpDownloadJob? = null
+
+    @Volatile
+    private var activeHlsJob: HLSDownloadJob? = null
 
     @Volatile
     private var cachedVideoInfo: YtDlpVideoInfo? = null
@@ -181,6 +205,7 @@ class YtDlpDownloadJob(
         downloadManager.partListDb.removeParts(-id - 2000L)
         cleanupTempFiles()
         _parts.value = emptyList()
+        _hlsParts.value = emptyList()
         completedVideoBytes = 0L
         cachedVideoInfo = null
         cachedVideoInfoTime = 0L
@@ -267,22 +292,16 @@ class YtDlpDownloadJob(
         saveState()
         _phase.value = YtDlpPhase.Starting
 
-        val directSuccess = try {
-            tryDirectStreamDownload(requestedOutput)
-        } catch (e: Exception) {
-            if (!currentCoroutineContext().isActive || ExceptionUtils.isNormalCancellation(e)) {
-                throw e
-            }
-            e.printStackIfNOtUsual()
-            false
+        // yt-dlp is only the extractor here. All media bytes must be fetched by
+        // Grabbo's HTTP or HLS download jobs; never silently hand the transfer
+        // back to yt-dlp when extraction or an engine download fails.
+        val directSuccess = tryDirectStreamDownload(requestedOutput)
+        if (!directSuccess) {
+            throw IOException(
+                "Grabbo's download engine cannot handle the extracted stream. " +
+                    "This stream may be live, DRM-protected, or use an unsupported protocol."
+            )
         }
-
-        if (directSuccess) {
-            return
-        }
-
-        _parts.value = emptyList()
-        runYtDlpCli(requestedOutput)
     }
 
     private suspend fun getVideoInfo(forceRefresh: Boolean = false): YtDlpVideoInfo? {
@@ -319,6 +338,8 @@ class YtDlpDownloadJob(
                     link = downloadItem.link,
                     formatSelector = downloadItem.selectedFormatId,
                     ytCookies = downloadItem.ytCookies,
+                    headers = downloadItem.headers.withUserAgent(downloadItem.userAgent),
+                    proxy = browserProxyUrl,
                 )
             }.getOrNull()
         } finally {
@@ -436,7 +457,7 @@ class YtDlpDownloadJob(
     ) {
         _phase.value = YtDlpPhase.Downloading
         onDownloadResumed()
-        downloadStreamWithHttp(
+        downloadStreamWithEngine(
             format = stream,
             outputFile = requestedOutput,
             subId = -id - 1000L,
@@ -468,7 +489,7 @@ class YtDlpDownloadJob(
             } else {
                 _phase.value = YtDlpPhase.Downloading
                 onDownloadResumed()
-                downloadStreamWithHttp(
+                downloadStreamWithEngine(
                     format = vStream,
                     outputFile = tempVideoFile,
                     subId = -id - 1000L,
@@ -482,7 +503,7 @@ class YtDlpDownloadJob(
             if (!audioComplete) {
                 _phase.value = YtDlpPhase.Downloading
                 onDownloadResumed()
-                downloadStreamWithHttp(
+                downloadStreamWithEngine(
                     format = aStream,
                     outputFile = tempAudioFile,
                     subId = -id - 2000L,
@@ -501,6 +522,7 @@ class YtDlpDownloadJob(
                 )
             }
             _parts.value = emptyList()
+            _hlsParts.value = emptyList()
             _phase.value = YtDlpPhase.PostProcessing("Merging video and audio...")
             mergeStreamsWithFFmpeg(tempVideoFile, tempAudioFile, requestedOutput)
 
@@ -568,6 +590,91 @@ class YtDlpDownloadJob(
             return defaultPath
         }
         return "ffmpeg"
+    }
+
+    private suspend fun downloadStreamWithEngine(
+        format: YtDlpFormat,
+        outputFile: File,
+        subId: Long,
+    ) {
+        if (format.isHls) {
+            downloadStreamWithHls(format, outputFile, subId)
+        } else {
+            downloadStreamWithHttp(format, outputFile, subId)
+        }
+    }
+
+    private suspend fun downloadStreamWithHls(
+        format: YtDlpFormat,
+        outputFile: File,
+        subId: Long,
+    ) {
+        val client = httpClient ?: throw IllegalStateException("HTTP client not available")
+        val streamUrl = format.url ?: throw IllegalStateException("Format URL is null")
+
+        val streamItem = HLSDownloadItem(
+            id = subId,
+            folder = outputFile.parentFile?.absolutePath ?: downloadItem.folder,
+            name = outputFile.name,
+            link = streamUrl,
+            dateAdded = downloadItem.dateAdded,
+            headers = format.httpHeaders + (downloadItem.headers ?: emptyMap()),
+            preferredConnectionCount = downloadItem.preferredConnectionCount,
+            speedLimit = downloadItem.speedLimit,
+        )
+
+        val job = HLSDownloadJob(
+            downloadItem = streamItem,
+            downloadManager = downloadManager,
+            client = client,
+            notifyDownloadManager = false,
+        )
+        activeHlsJob = job
+        _parts.value = emptyList()
+
+        try {
+            job.boot()
+            job.downloadItem.link = streamUrl
+            job.downloadItem.headers = format.httpHeaders + (downloadItem.headers ?: emptyMap())
+
+            coroutineScope {
+                val partsSync = launch {
+                    while (isActive) {
+                        val currentParts = job.getParts()
+                        if (currentParts.isNotEmpty()) {
+                            _hlsParts.value = currentParts
+                        }
+                        delay(100.milliseconds)
+                    }
+                }
+                try {
+                    job.resume()
+                    job.status.first {
+                        it is DownloadJobStatus.Finished ||
+                            it is DownloadJobStatus.Canceled
+                    }
+                } finally {
+                    partsSync.cancel()
+                    val currentParts = job.getParts()
+                    if (currentParts.isNotEmpty()) {
+                        _hlsParts.value = currentParts
+                    }
+                }
+            }
+
+            val finalStatus = job.status.value
+            if (finalStatus is DownloadJobStatus.Canceled) {
+                throw finalStatus.e
+            }
+            if (finalStatus !is DownloadJobStatus.Finished) {
+                throw IOException("HLS stream download did not complete: $finalStatus")
+            }
+        } finally {
+            activeHlsJob = null
+            if (job.status.value is DownloadJobStatus.Finished) {
+                downloadManager.partListDb.removeParts(subId)
+            }
+        }
     }
 
     private suspend fun downloadStreamWithHttp(
@@ -671,6 +778,7 @@ class YtDlpDownloadJob(
                 formatSelector = downloadItem.selectedFormatId,
                 resolvedPathOutput = resolvedPathOutput,
                 ytCookies = downloadItem.ytCookies,
+                headers = downloadItem.headers.withUserAgent(downloadItem.userAgent),
                 onProgress = { progress ->
                     if (!reportedResumed) {
                         // the first progress line means bytes are actually moving, which is what
@@ -752,10 +860,11 @@ class YtDlpDownloadJob(
 
     override fun getDownloadedSize(): Long {
         val parts = _parts.value
-        var downloaded = if (parts.isNotEmpty()) {
-            parts.sumOf { it.howMuchProceed() }
-        } else {
-            _progress.value?.downloadedBytes ?: 0L
+        val hlsParts = _hlsParts.value
+        var downloaded = when {
+            parts.isNotEmpty() -> parts.sumOf { it.howMuchProceed() }
+            hlsParts.isNotEmpty() -> hlsParts.sumOf { it.howMuchProceed() }
+            else -> _progress.value?.downloadedBytes ?: 0L
         }
         downloaded += completedVideoBytes
         return downloaded
@@ -779,6 +888,19 @@ class YtDlpDownloadJob(
         }
         extraConfig?.let { extraConfigsReceived(it) }
         activeHttpJob?.let { subJob ->
+            scope.launch {
+                runCatching {
+                    subJob.changeConfig(
+                        updater = { subItem ->
+                            subItem.speedLimit = newItem.speedLimit
+                            subItem.preferredConnectionCount = newItem.preferredConnectionCount
+                        },
+                        extraConfig = extraConfig,
+                    )
+                }
+            }
+        }
+        activeHlsJob?.let { subJob ->
             scope.launch {
                 runCatching {
                     subJob.changeConfig(
@@ -857,6 +979,7 @@ class YtDlpDownloadJob(
         failedDownloadTries = 0
         cancelRetry()
         activeHttpJob?.pause(throwable)
+        activeHlsJob?.pause(throwable)
         cancelDownloadScope()
         onDownloadCanceled(throwable)
     }
@@ -896,7 +1019,17 @@ class YtDlpDownloadJob(
 
     override fun reloadSettings() {
         activeHttpJob?.reloadSettings()
+        activeHlsJob?.reloadSettings()
     }
 
     override suspend fun extraConfigsReceived(config: DownloadJobExtraConfig) {}
+
+    private fun Map<String, String>?.withUserAgent(userAgent: String?): Map<String, String>? {
+        val merged = orEmpty().toMutableMap()
+        if (!userAgent.isNullOrBlank()) {
+            merged.keys.filter { it.equals("user-agent", ignoreCase = true) }.forEach(merged::remove)
+            merged["User-Agent"] = userAgent
+        }
+        return merged.takeIf { it.isNotEmpty() }
+    }
 }

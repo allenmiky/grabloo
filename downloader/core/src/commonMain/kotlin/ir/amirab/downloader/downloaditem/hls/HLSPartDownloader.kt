@@ -5,6 +5,7 @@ import ir.amirab.downloader.connection.HttpDownloaderClient
 import ir.amirab.downloader.connection.response.HttpResponseInfo
 import ir.amirab.downloader.destination.DestWriter
 import ir.amirab.downloader.downloaditem.http.HttpDownloadCredentials
+import ir.amirab.downloader.downloaditem.http.IHttpBasedDownloadCredentials
 import ir.amirab.downloader.part.MediaSegment
 import ir.amirab.downloader.part.PartDownloader
 import ir.amirab.util.HttpUrlUtils
@@ -19,6 +20,7 @@ class HLSPartDownloader(
     private val baseURL: String,
     private val client: HttpDownloaderClient,
     private val speedLimiters: List<SpeedLimiter>,
+    private val downloadCredentials: IHttpBasedDownloadCredentials? = null,
 ) : PartDownloader<
         MediaSegment
         >(
@@ -37,8 +39,17 @@ class HLSPartDownloader(
         requireNotNull(fullLink) {
             "link is incorrect! ${part.link}"
         }
+        val credentials = HttpDownloadCredentials(
+            link = fullLink.toString(),
+            headers = downloadCredentials?.headers,
+            username = downloadCredentials?.username,
+            password = downloadCredentials?.password,
+            userAgent = downloadCredentials?.userAgent,
+            downloadPage = downloadCredentials?.downloadPage,
+            browserProxy = downloadCredentials?.browserProxy,
+        )
         val connect = client.connect(
-            HttpDownloadCredentials(fullLink.toString()),
+            credentials,
             null, null,
         )
         if (stop || !currentCoroutineContext().isActive) {

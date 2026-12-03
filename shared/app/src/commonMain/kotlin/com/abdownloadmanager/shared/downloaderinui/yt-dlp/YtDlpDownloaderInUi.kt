@@ -20,10 +20,13 @@ import ir.amirab.downloader.downloaditem.yt_dlp.YtDlpDownloadItem
 import ir.amirab.downloader.downloaditem.yt_dlp.YtDlpDownloadJob
 import ir.amirab.downloader.downloaditem.yt_dlp.YtDlpDownloader
 import ir.amirab.downloader.downloaditem.yt_dlp.YtDlpPhase
+import ir.amirab.downloader.monitor.DurationBasedProcessingDownloadItemState
 import ir.amirab.downloader.monitor.ProcessingDownloadItemFactoryInputs
 import ir.amirab.downloader.monitor.ExplicitProgressProcessingDownloadItemState
 import ir.amirab.downloader.monitor.ProcessingDownloadItemState
+import ir.amirab.downloader.monitor.UiDurationBasedPart
 import ir.amirab.downloader.monitor.UiRangedPart
+import ir.amirab.downloader.part.PartDownloadStatus
 import ir.amirab.downloader.utils.calcPercent
 import ir.amirab.util.compose.StringSource
 import ir.amirab.util.compose.asStringSource
@@ -157,6 +160,58 @@ class YtDlpDownloaderInUi(
     ): ProcessingDownloadItemState {
         val job = props.downloadJob
         val item = job.downloadItem
+        val hlsParts = job.getHlsParts()
+        if (hlsParts.isNotEmpty()) {
+            val totalPartsCount = hlsParts.size
+            val uiParts = hlsParts.map {
+                UiDurationBasedPart.fromPart(part = it, totalPartsCount = totalPartsCount)
+            }
+            var finishedPartsCount = 0
+            var hlsDownloadedBytes = 0L
+            var activeCount = 0
+            var activeCountTotalLength = 0L
+            var activeCountProgress = 0L
+            for (part in uiParts) {
+                val status = part.status
+                val howMuchProceed = part.howMuchProceed
+                if (status is PartDownloadStatus.Completed) {
+                    finishedPartsCount++
+                } else if (status is PartDownloadStatus.IsActive) {
+                    val length = part.length
+                    if (length != null) {
+                        activeCount++
+                        activeCountProgress += howMuchProceed
+                        activeCountTotalLength += length
+                    }
+                }
+                hlsDownloadedBytes += howMuchProceed
+            }
+            val activePartProgress = if (activeCountTotalLength == 0L) 0.0
+            else (activeCountProgress / activeCountTotalLength.toDouble()) * activeCount
+            val fraction = (finishedPartsCount + activePartProgress) / totalPartsCount
+            val optimisticLength = if (fraction > 0.0) (hlsDownloadedBytes / fraction).toLong() else 0L
+            val totalDuration = hlsParts.sumOf { it.duration }
+            return DurationBasedProcessingDownloadItemState(
+                id = job.id,
+                name = item.name,
+                folder = item.folder,
+                status = job.status.value,
+                speed = props.speed,
+                supportResume = true,
+                contentLength = item.contentLength,
+                parts = uiParts,
+                downloadLink = item.link,
+                saveLocation = item.name,
+                dateAdded = item.dateAdded,
+                startTime = item.startTime ?: 0,
+                completeTime = item.completeTime ?: 0,
+                duration = totalDuration,
+                progress = hlsDownloadedBytes,
+                percent = (fraction * 100).toInt().coerceIn(0, 100),
+                optimisticLength = optimisticLength,
+                isWaiting = props.isWaiting,
+            )
+        }
         val progress = job.progressFlow.value
         val downloadedBytes = progress?.downloadedBytes ?: job.getDownloadedSize()
         val speed = progress?.speed ?: props.speed

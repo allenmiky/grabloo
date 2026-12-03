@@ -76,6 +76,40 @@ class OkHttpHttpDownloaderClient(
     private fun OkHttpClient.applyProxy(
         downloadCredentials: IHttpBasedDownloadCredentials,
     ): OkHttpClient {
+        val browserProxy = downloadCredentials.browserProxy
+        if (browserProxy != null) {
+            // Prefer the browser's own proxy for this download: signed URLs are
+            // often bound to the IP that the browser used.
+            val proxyType = when (browserProxy.type) {
+                ir.amirab.downloader.connection.proxy.ProxyType.SOCKS -> Proxy.Type.SOCKS
+                else -> Proxy.Type.HTTP
+            }
+            val proxy = Proxy(
+                proxyType,
+                InetSocketAddress(browserProxy.host, browserProxy.port)
+            )
+            return newBuilder()
+                .proxy(proxy)
+                .let { builder ->
+                    if (browserProxy.username != null
+                        && proxyType == Proxy.Type.HTTP
+                    ) {
+                        builder.proxyAuthenticator { _, r ->
+                            val credentials = Credentials.basic(
+                                browserProxy.username,
+                                browserProxy.password.orEmpty()
+                            )
+                            r.request
+                                .newBuilder()
+                                .header("Proxy-Authorization", credentials)
+                                .build()
+                        }
+                    } else {
+                        builder
+                    }
+                }
+                .build()
+        }
         return when (
             val strategy = proxyStrategyProvider.getProxyStrategyFor(downloadCredentials.link)
         ) {

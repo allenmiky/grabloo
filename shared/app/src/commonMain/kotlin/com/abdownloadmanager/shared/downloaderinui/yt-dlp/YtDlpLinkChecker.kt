@@ -56,6 +56,7 @@ class YtDlpLinkChecker(
             binaryPath = Binaries.getYtDlpPath(binDir),
             link = credentials.link,
             ytCookies = credentials.ytCookies,
+            headers = credentials.headers.withUserAgent(credentials.userAgent),
         ).toResponseInfo()
     }
 
@@ -64,6 +65,16 @@ class YtDlpLinkChecker(
             binaryPath = Binaries.getYtDlpPath(binDir),
             link = credentials.value.link,
             ytCookies = credentials.value.ytCookies,
+            headers = credentials.value.headers.withUserAgent(credentials.value.userAgent),
         )
+    }
+
+    private fun Map<String, String>?.withUserAgent(userAgent: String?): Map<String, String>? {
+        val merged = orEmpty().toMutableMap()
+        if (!userAgent.isNullOrBlank()) {
+            merged.keys.filter { it.equals("user-agent", ignoreCase = true) }.forEach(merged::remove)
+            merged["User-Agent"] = userAgent
+        }
+        return merged.takeIf { it.isNotEmpty() }
     }
 }

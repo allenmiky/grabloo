@@ -2,6 +2,7 @@ package ir.amirab.downloader.downloaditem.http
 
 import arrow.core.Option
 import arrow.core.getOrElse
+import ir.amirab.downloader.connection.proxy.Proxy
 import ir.amirab.downloader.downloaditem.DownloadStatus
 import ir.amirab.downloader.downloaditem.IDownloadCredentials
 import ir.amirab.downloader.downloaditem.IDownloadItem
@@ -18,6 +19,7 @@ data class HttpDownloadItem(
     override var password: String? = null,
     override var downloadPage: String? = null,
     override var userAgent: String? = null,
+    override var browserProxy: Proxy? = null,
 
     var serverETag: String? = null,
 
@@ -131,6 +133,7 @@ data class HttpDownloadItem(
                 password = credentials.password,
                 downloadPage = credentials.downloadPage,
                 userAgent = credentials.userAgent,
+                browserProxy = credentials.browserProxy,
                 id = id,
                 folder = folder,
                 name = name,
@@ -156,6 +159,7 @@ fun HttpDownloadItem.applyFrom(other: HttpDownloadItem) {
     password = other.password
     downloadPage = other.downloadPage
     userAgent = other.userAgent
+    browserProxy = other.browserProxy
 
     id = other.id
     folder = other.folder
@@ -181,5 +185,6 @@ fun HttpDownloadItem.withHttpCredentials(credentials: IHttpDownloadCredentials) 
     password = credentials.password
     downloadPage = credentials.downloadPage
     userAgent = credentials.userAgent
+    browserProxy = credentials.browserProxy
 }
 

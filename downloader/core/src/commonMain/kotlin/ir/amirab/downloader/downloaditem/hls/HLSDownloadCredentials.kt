@@ -2,6 +2,7 @@ package ir.amirab.downloader.downloaditem.hls
 
 import arrow.core.Option
 import arrow.core.getOrElse
+import ir.amirab.downloader.connection.proxy.Proxy
 import ir.amirab.downloader.downloaditem.IDownloadCredentials
 import ir.amirab.util.HttpUrlUtils
 import kotlinx.serialization.SerialName
@@ -15,7 +16,8 @@ data class HLSDownloadCredentials(
     override val password: String? = null,
     override val userAgent: String? = null,
     override val link: String,
-    override val downloadPage: String? = null
+    override val downloadPage: String? = null,
+    override val browserProxy: Proxy? = null,
 ) : IHLSCredentials {
     override fun copy(
         link: Option<String>,

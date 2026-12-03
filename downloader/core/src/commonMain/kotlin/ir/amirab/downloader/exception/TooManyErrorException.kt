@@ -6,9 +6,15 @@ class TooManyErrorException(
     "Download is stopped because all parts exceeds max retries",
 ) {
     fun findActualDownloadErrorCause(): Throwable {
-        return when (cause) {
-            is PartTooManyErrorException -> cause.cause
-            else -> cause
+        var current: Throwable = cause
+        val seen = mutableSetOf<Throwable>()
+        while (seen.add(current)) {
+            current = when (current) {
+                is TooManyErrorException -> current.cause
+                is PartTooManyErrorException -> current.cause
+                else -> return current
+            }
         }
+        return current
     }
 }

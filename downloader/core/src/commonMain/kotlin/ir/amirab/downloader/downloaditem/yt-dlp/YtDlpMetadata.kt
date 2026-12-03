@@ -16,7 +16,7 @@ data class YtDlpVideoInfo(
     fun asFileSize(): Long = fileSize?.takeIf { it > 0 } ?: IDownloadItem.LENGTH_UNKNOWN
 
     val hasDirectMediaStreams: Boolean
-        get() = (requestedFormats.isNotEmpty() && requestedFormats.all { it.url != null && it.isProgressive })
+        get() = (requestedFormats.isNotEmpty() && requestedFormats.all { it.url != null && it.isEngineSupported })
             || (directUrl != null)
 
     val videoStream: YtDlpFormat?
@@ -25,6 +25,7 @@ data class YtDlpVideoInfo(
     val audioStream: YtDlpFormat?
         get() = requestedFormats.firstOrNull { it.hasAudio && !it.hasVideo }
             ?: requestedFormats.firstOrNull { it.hasAudio && it != videoStream }
+            ?: requestedFormats.firstOrNull { !it.hasVideo && it != videoStream }
 }
 
 data class YtDlpFormat(
@@ -66,6 +67,12 @@ data class YtDlpFormat(
      */
     val isProgressive: Boolean
         get() = protocol == null || protocol == "https" || protocol == "http"
+
+    val isHls: Boolean
+        get() = protocol == "m3u8" || protocol == "m3u8_native"
+
+    val isEngineSupported: Boolean
+        get() = (isProgressive || isHls) && !isDrm
 
     val isHdr: Boolean
         get() = dynamicRange != null && dynamicRange != "SDR"

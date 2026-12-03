@@ -57,9 +57,20 @@ data class HLSResponseInfo(
                 ?.let(HttpUrlUtils::extractNameFromLink)
                 ?.let(FileNameUtil::getExtensionOrNull)
                 ?.lowercase()
-            if (firstSegmentExtension != "ts") {
+            val hasInitMap = mediaSegments.firstOrNull()?.segmentMap()?.isPresent == true
+            val isSupportedSegment = firstSegmentExtension in SUPPORTED_SEGMENT_EXTENSIONS ||
+                (firstSegmentExtension == null && hasInitMap)
+            if (!isSupportedSegment) {
                 throw UnsupportedOperationException(
-                    "Only HLS .ts segments supported at the moment, but '$firstSegmentExtension' provided"
+                    "Unsupported HLS segment format '$firstSegmentExtension'"
+                )
+            }
+            val usesByteRange = mediaSegments.any {
+                it.byteRange().isPresent || it.segmentMap().orElse(null)?.byteRange()?.isPresent == true
+            }
+            if (usesByteRange) {
+                throw UnsupportedOperationException(
+                    "Byte-range HLS segments are not supported yet"
                 )
             }
             if (isMediaPlayListEncrypted(playlist)) {
@@ -77,6 +88,10 @@ data class HLSResponseInfo(
             val playlistParser = MediaPlaylistParser(ParsingMode.LENIENT)
             return playlistParser.readPlaylist(data)
         }
+
+        private val SUPPORTED_SEGMENT_EXTENSIONS = setOf(
+            "ts", "m4s", "mp4", "m4a", "m4i", "cmfv", "cmfa", "aac", "mp3"
+        )
 
         private val HALS_POSSIBLE_HEADERS = listOf(
             "application/x-mpegurl",

@@ -2,6 +2,7 @@ package ir.amirab.downloader.downloaditem.hls
 
 import arrow.core.Option
 import arrow.core.getOrElse
+import ir.amirab.downloader.connection.proxy.Proxy
 import ir.amirab.downloader.downloaditem.DownloadStatus
 import ir.amirab.downloader.downloaditem.IDownloadCredentials
 import ir.amirab.downloader.downloaditem.IDownloadItem
@@ -27,6 +28,7 @@ data class HLSDownloadItem(
     override var username: String? = null,
     override var password: String? = null,
     override var userAgent: String? = null,
+    override var browserProxy: Proxy? = null,
     var duration: Double? = null,
 ) : IDownloadItem, IHLSCredentials {
     override fun copy(
@@ -110,6 +112,7 @@ data class HLSDownloadItem(
                 password = credentials.password,
                 downloadPage = credentials.downloadPage,
                 userAgent = credentials.userAgent,
+                browserProxy = credentials.browserProxy,
                 id = id,
                 folder = folder,
                 name = name,
@@ -134,6 +137,7 @@ private fun HLSDownloadItem.withHlsCredentials(credentials: IHttpBasedDownloadCr
     password = credentials.password
     downloadPage = credentials.downloadPage
     userAgent = credentials.userAgent
+    browserProxy = credentials.browserProxy
 }
 
 fun HLSDownloadItem.applyFrom(other: HLSDownloadItem) {
@@ -143,6 +147,7 @@ fun HLSDownloadItem.applyFrom(other: HLSDownloadItem) {
     password = other.password
     downloadPage = other.downloadPage
     userAgent = other.userAgent
+    browserProxy = other.browserProxy
 
     id = other.id
     folder = other.folder

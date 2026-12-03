@@ -1,5 +1,6 @@
 import buildlogic.CiUtils
 import buildlogic.versioning.*
+import java.io.File
 import com.mikepenz.aboutlibraries.plugin.DuplicateMode
 import com.mikepenz.aboutlibraries.plugin.DuplicateRule
 import dev.nucleusframework.desktop.application.dsl.TargetFormat
@@ -102,6 +103,37 @@ if (Platform.isLinux()) {
         val preloadValue = if (existingPreload.isNullOrBlank()) jsigPath else "$jsigPath:$existingPreload"
         tasks.withType<JavaExec>().configureEach {
             environment("LD_PRELOAD", preloadValue)
+        }
+    }
+    // Stale terminals or Gradle daemons on Wayland/Xwayland can keep an outdated XAUTHORITY path
+    // across desktop restarts, causing AWTError (:0). Resolve the live xauth cookie at launch time.
+    tasks.withType<JavaExec>().configureEach {
+        doFirst {
+            val currentXauth = (environment["XAUTHORITY"]?.toString() ?: System.getenv("XAUTHORITY"))
+                ?.takeIf { it.isNotBlank() }
+            if (currentXauth == null || !File(currentXauth).canRead()) {
+                val runtimeDirPath = environment["XDG_RUNTIME_DIR"]?.toString()
+                    ?: System.getenv("XDG_RUNTIME_DIR")
+                val runtimeDir = runtimeDirPath?.let { File(it) }?.takeIf { it.isDirectory }
+                    ?: File("/run/user").listFiles { d -> d.isDirectory && d.canWrite() }?.firstOrNull()
+                val liveXauth = runtimeDir
+                    ?.listFiles { f -> f.isFile && f.name.startsWith("xauth_") && f.canRead() }
+                    ?.maxByOrNull { it.lastModified() }
+                    ?: File(System.getProperty("user.home"), ".Xauthority").takeIf { it.isFile && it.canRead() }
+                if (liveXauth != null) {
+                    environment("XAUTHORITY", liveXauth.absolutePath)
+                }
+            }
+            val currentDisplay = (environment["DISPLAY"]?.toString() ?: System.getenv("DISPLAY"))
+                ?.takeIf { it.isNotBlank() }
+            if (currentDisplay == null) {
+                val x11Dir = File("/tmp/.X11-unix")
+                val socket = x11Dir.listFiles { f -> f.name.startsWith("X") && f.name.drop(1).all(Char::isDigit) }
+                    ?.minByOrNull { it.name.drop(1).toInt() }
+                if (socket != null) {
+                    environment("DISPLAY", ":${socket.name.drop(1)}")
+                }
+            }
         }
     }
 }

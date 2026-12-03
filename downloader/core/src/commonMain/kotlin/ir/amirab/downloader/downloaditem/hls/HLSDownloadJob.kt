@@ -34,6 +34,7 @@ class HLSDownloadJob(
     override val downloadItem: HLSDownloadItem,
     downloadManager: DownloadManager,
     val client: HttpDownloaderClient,
+    override val notifyDownloadManager: Boolean = true,
 ) : DownloadJob(
     downloadManager = downloadManager,
 ) {
@@ -103,7 +104,9 @@ class HLSDownloadJob(
         downloadItem.duration = null
         downloadedSizeBeforeRetry = 0 // nothing
         saveState()
-        downloadManager.onDownloadItemChange(downloadItem)
+        if (notifyDownloadManager) {
+            downloadManager.onDownloadItemChange(downloadItem)
+        }
     }
 
 
@@ -484,6 +487,7 @@ class HLSDownloadJob(
                         downloadManager.speedLimiter,
                         speedLimiter,
                     ),
+                    downloadCredentials = downloadItem,
                 ).also { partDownloader: HLSPartDownloader ->
                     partDownloader.onTooManyErrors = {
                         onPartHaveToManyError(it)
@@ -528,14 +532,27 @@ class HLSDownloadJob(
     fun updateParts(
         playlist: MediaPlaylist
     ) {
-        val newParts = playlist.mediaSegments()
-            .mapIndexed { index, segment ->
+        val rawSegments = playlist.mediaSegments()
+        val newParts = ArrayList<MediaSegment>(rawSegments.size + 1)
+        val firstMap = rawSegments.firstOrNull()?.segmentMap()?.orElse(null)
+        if (firstMap != null && firstMap.uri().isNotBlank()) {
+            newParts.add(
+                MediaSegment(
+                    segmentIndex = (playlist.mediaSequence() - 1).coerceAtLeast(-1L),
+                    link = firstMap.uri(),
+                    duration = 0.0,
+                )
+            )
+        }
+        rawSegments.forEachIndexed { index, segment ->
+            newParts.add(
                 MediaSegment(
                     segmentIndex = playlist.mediaSequence() + index,
                     link = segment.uri(),
-                    duration = segment.duration()
+                    duration = segment.duration(),
                 )
-            }
+            )
+        }
         val currentParts = parts
         downloadItem.duration = newParts.sumOf { it.duration }
         if (currentParts.isEmpty()) {
@@ -617,7 +634,9 @@ class HLSDownloadJob(
         itemSaveLock.withLock {
             val copy = downloadItem.copy()
             if (lastSavedDownloadItem != downloadItem) {
-                listDb.update(downloadItem)
+                if (notifyDownloadManager) {
+                    listDb.update(downloadItem)
+                }
                 lastSavedDownloadItem = copy
             }
         }

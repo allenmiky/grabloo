@@ -2,6 +2,7 @@ package ir.amirab.downloader.downloaditem.http
 
 import arrow.core.Option
 import arrow.core.getOrElse
+import ir.amirab.downloader.connection.proxy.Proxy
 import ir.amirab.downloader.downloaditem.IDownloadCredentials
 import ir.amirab.util.HttpUrlUtils
 import kotlinx.serialization.SerialName
@@ -16,6 +17,7 @@ data class HttpDownloadCredentials(
     override val password: String? = null,
     override val downloadPage: String? = null,
     override val userAgent: String? = null,
+    override val browserProxy: Proxy? = null,
 ) : IHttpDownloadCredentials {
     override fun validateCredentials() {
         validate(this)
@@ -47,6 +49,7 @@ data class HttpDownloadCredentials(
                         password = password,
                         downloadPage = downloadPage,
                         userAgent = userAgent,
+                        browserProxy = browserProxy,
                     )
                 }
             }

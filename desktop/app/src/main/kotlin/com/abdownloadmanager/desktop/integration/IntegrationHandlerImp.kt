@@ -12,6 +12,8 @@ import com.abdownloadmanager.shared.pages.adddownload.SilentImportOptions
 import com.abdownloadmanager.shared.downloaderinui.yt_dlp.add.YtDlpUrlPatterns
 import com.abdownloadmanager.shared.util.DownloadSystem
 import ir.amirab.downloader.NewDownloadItemProps
+import ir.amirab.downloader.connection.proxy.Proxy
+import ir.amirab.downloader.connection.proxy.ProxyType
 import ir.amirab.downloader.downloaditem.EmptyContext
 import ir.amirab.downloader.downloaditem.hls.HLSDownloadCredentials
 import ir.amirab.downloader.downloaditem.http.HttpDownloadCredentials
@@ -93,6 +95,11 @@ class IntegrationHandlerImp : IntegrationHandler, KoinComponent {
 
     companion object {
         private fun convertToDownloadSystemCredentials(it: IDownloadCredentialsFromIntegration): AddDownloadCredentialsInUiProps {
+            val browserProxy = when (it) {
+                is HttpDownloadCredentialsFromIntegration -> it.browserProxy.toDownloaderProxy()
+                is HLSDownloadCredentialsFromIntegration -> it.browserProxy.toDownloaderProxy()
+                is YtDlpDownloadCredentialsFromIntegration -> it.browserProxy.toDownloaderProxy()
+            }
             val credentials = when (it) {
                 is HttpDownloadCredentialsFromIntegration -> {
                     // Detect yt-dlp supported URLs (YouTube, Vimeo, Twitch, etc.)
@@ -102,12 +109,14 @@ class IntegrationHandlerImp : IntegrationHandler, KoinComponent {
                             headers = it.headers,
                             downloadPage = it.downloadPage,
                             title = it.suggestedName,
+                            browserProxy = browserProxy,
                         )
                     } else {
                         HttpDownloadCredentials(
                             link = it.link,
                             headers = it.headers,
                             downloadPage = it.downloadPage,
+                            browserProxy = browserProxy,
                         )
                     }
                 }
@@ -117,6 +126,7 @@ class IntegrationHandlerImp : IntegrationHandler, KoinComponent {
                         link = it.link,
                         headers = it.headers,
                         downloadPage = it.downloadPage,
+                        browserProxy = browserProxy,
                     )
                 }
 
@@ -125,9 +135,10 @@ class IntegrationHandlerImp : IntegrationHandler, KoinComponent {
                         link = it.link,
                         headers = it.headers,
                         downloadPage = it.downloadPage,
-                        title = it.title,
+                        title = it.title ?: it.suggestedName,
                         thumbnailUrl = it.thumbnailUrl,
                         ytCookies = it.ytCookies,
+                        browserProxy = browserProxy,
                     )
                 }
             }
@@ -136,6 +147,22 @@ class IntegrationHandlerImp : IntegrationHandler, KoinComponent {
                 extraConfig = AddDownloadCredentialsInUiProps.Configs(
                     suggestedName = it.suggestedName,
                 )
+            )
+        }
+
+        private fun BrowserProxyFromIntegration?.toDownloaderProxy(): Proxy? {
+            val value = this ?: return null
+            if (!value.isUsable) return null
+            val type = when (value.type?.lowercase()) {
+                "socks", "socks5", "socks4" -> ProxyType.SOCKS
+                else -> ProxyType.HTTP
+            }
+            return Proxy(
+                type = type,
+                host = value.host!!,
+                port = value.port!!,
+                username = value.username?.takeIf { it.isNotBlank() },
+                password = value.password?.takeIf { it.isNotBlank() },
             )
         }
     }

@@ -134,6 +134,22 @@ object YtDlpCli {
         return emptyList()
     }
 
+    /** Add browser-captured request headers to extraction and media requests. */
+    private fun getHeaderArgs(headers: Map<String, String>?): List<String> = buildList {
+        headers.orEmpty().forEach { (rawName, value) ->
+            val name = rawName.trim()
+            if (name.isEmpty() || value.isBlank() || name.contains(':') ||
+                name.any { it == '\r' || it == '\n' } || value.any { it == '\r' || it == '\n' } ||
+                name.equals("host", ignoreCase = true) ||
+                name.equals("content-length", ignoreCase = true) ||
+                name.equals("connection", ignoreCase = true) ||
+                name.equals("transfer-encoding", ignoreCase = true)
+            ) return@forEach
+            add("--add-headers")
+            add("$name: $value")
+        }
+    }
+
     fun requireBinary(binaryPath: String) {
         val file = File(binaryPath)
         if (!file.exists() || !file.canExecute()) {
@@ -141,16 +157,25 @@ object YtDlpCli {
         }
     }
 
+    /** Give yt-dlp the same egress proxy the browser used (if any). */
+    private fun getProxyArgs(proxy: String?): List<String> {
+        if (proxy.isNullOrBlank()) return emptyList()
+        if (proxy.contains('\r') || proxy.contains('\n')) return emptyList()
+        return listOf("--proxy", proxy)
+    }
+
     suspend fun fetchVideoInfo(
         binaryPath: String,
         link: String,
         formatSelector: String? = null,
         ytCookies: String? = null,
+        headers: Map<String, String>? = null,
+        proxy: String? = null,
     ): YtDlpVideoInfo {
         requireBinary(binaryPath)
         val root = runToJson(
             binaryPath = binaryPath,
-            args = baseArgs + youtubeExtractorArgs + getCookieArgs(ytCookies) + buildList {
+            args = baseArgs + youtubeExtractorArgs + getCookieArgs(ytCookies) + getHeaderArgs(headers) + getProxyArgs(proxy) + buildList {
                 add("--dump-single-json")
                 addFormatSelector(formatSelector)
                 add(link)
@@ -190,11 +215,13 @@ object YtDlpCli {
         binaryPath: String,
         link: String,
         ytCookies: String? = null,
+        headers: Map<String, String>? = null,
+        proxy: String? = null,
     ): List<YtDlpFormat> {
         requireBinary(binaryPath)
         val root = runToJson(
             binaryPath = binaryPath,
-            args = baseArgs + youtubeExtractorArgs + getCookieArgs(ytCookies) + listOf("--dump-single-json", link)
+            args = baseArgs + youtubeExtractorArgs + getCookieArgs(ytCookies) + getHeaderArgs(headers) + getProxyArgs(proxy) + listOf("--dump-single-json", link)
         )
         return root["formats"]
             .asArray()
@@ -215,6 +242,8 @@ object YtDlpCli {
         formatSelector: String? = null,
         resolvedPathOutput: File? = null,
         ytCookies: String? = null,
+        headers: Map<String, String>? = null,
+        proxy: String? = null,
         onProgress: (YtDlpDownloadProgress) -> Unit,
         onLogLine: (YtDlpLogLine) -> Unit = {},
     ): File? {
@@ -225,6 +254,8 @@ object YtDlpCli {
                 addAll(baseArgs)
                 addAll(youtubeExtractorArgs)
                 addAll(getCookieArgs(ytCookies))
+                addAll(getHeaderArgs(headers))
+                addAll(getProxyArgs(proxy))
                 add("--newline")
                 add("--ffmpeg-location")
                 add(ffmpegDir)

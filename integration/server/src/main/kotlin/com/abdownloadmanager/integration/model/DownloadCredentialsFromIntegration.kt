@@ -15,11 +15,25 @@ sealed interface IDownloadCredentialsFromIntegration {
 
 @SerialName("http")
 @Serializable
+data class BrowserProxyFromIntegration(
+    /** "http" or "socks". */
+    val type: String? = null,
+    val host: String? = null,
+    val port: Int? = null,
+    val username: String? = null,
+    val password: String? = null,
+) {
+    val isUsable: Boolean
+        get() = !host.isNullOrBlank() && port != null && port in 1..65535
+}
+
+@Serializable
 data class HttpDownloadCredentialsFromIntegration(
     override val link: String,
     val headers: Map<String, String>? = null,
     override val downloadPage: String? = null,
     override val suggestedName: String? = null,
+    val browserProxy: BrowserProxyFromIntegration? = null,
 ) : IDownloadCredentialsFromIntegration
 
 @SerialName("hls")
@@ -29,6 +43,7 @@ data class HLSDownloadCredentialsFromIntegration(
     val headers: Map<String, String>? = null,
     override val downloadPage: String? = null,
     override val suggestedName: String? = null,
+    val browserProxy: BrowserProxyFromIntegration? = null,
 ) : IDownloadCredentialsFromIntegration
 
 @SerialName("yt-dlp")
@@ -41,6 +56,7 @@ data class YtDlpDownloadCredentialsFromIntegration(
     val title: String? = null,
     val thumbnailUrl: String? = null,
     val ytCookies: String? = null,
+    val browserProxy: BrowserProxyFromIntegration? = null,
 ) : IDownloadCredentialsFromIntegration
 
 @Serializable

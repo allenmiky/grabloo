@@ -2,6 +2,7 @@ package ir.amirab.downloader.downloaditem.yt_dlp
 
 import arrow.core.Option
 import arrow.core.getOrElse
+import ir.amirab.downloader.connection.proxy.Proxy
 import ir.amirab.downloader.downloaditem.IDownloadCredentials
 import ir.amirab.downloader.downloaditem.http.IHttpBasedDownloadCredentials
 import ir.amirab.util.HttpUrlUtils
@@ -20,6 +21,7 @@ data class YtDlpDownloadCredentials(
     override val title: String? = null,
     override val thumbnailUrl: String? = null,
     val ytCookies: String? = null,
+    override val browserProxy: Proxy? = null,
 ) : IYtDlpCredentials {
     override fun copy(
         link: Option<String>,
