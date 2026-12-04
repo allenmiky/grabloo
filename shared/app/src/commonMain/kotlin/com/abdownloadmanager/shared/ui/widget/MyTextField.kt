@@ -41,6 +41,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.takeOrElse
 import com.abdownloadmanager.shared.util.ui.theme.myShapes
 import com.abdownloadmanager.shared.util.ui.theme.mySpacings
+import com.abdownloadmanager.shared.ui.modifier.aeroRecessedField
 
 @Composable
 fun MyTextField(
@@ -90,6 +91,7 @@ fun MyTextField(
             .clip(shape)
             .heightIn(min = 24.dp)
             .height(IntrinsicSize.Max)
+            .ifThen(myColors.isAeroTheme) { aeroRecessedField(myColors, shape) }
             .pointerHoverIcon(
                 if (enabled) PointerIcon.Text
                 else PointerIcon.Default
@@ -121,7 +123,7 @@ fun MyTextField(
                 ).value,
                 shape
             )
-            .ifThen(resolvedBackground.isSpecified) {
+            .ifThen(resolvedBackground.isSpecified && !myColors.isAeroTheme) {
                 background(resolvedBackground)
             },
         verticalAlignment = Alignment.CenterVertically,

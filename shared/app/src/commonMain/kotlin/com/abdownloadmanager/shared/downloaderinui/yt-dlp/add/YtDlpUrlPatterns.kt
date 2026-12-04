@@ -47,6 +47,7 @@ object YtDlpUrlPatterns {
 
         // Bilibili
         "bilibili.com".toRegex(),
+        "bilibili.tv".toRegex(),
         "b23.tv".toRegex(),
 
         // Niconico

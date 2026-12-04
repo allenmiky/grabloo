@@ -37,6 +37,8 @@ import com.abdownloadmanager.shared.util.ui.theme.myTextSizes
 import io.github.oikvpqya.compose.fastscroller.rememberScrollbarAdapter
 import ir.amirab.util.compose.resources.myStringResource
 import ir.amirab.util.ifThen
+import com.abdownloadmanager.shared.ui.modifier.aeroSelectedRow
+import com.abdownloadmanager.shared.ui.modifier.aeroGlassBevel
 
 @Composable
 private fun SideBar(
@@ -76,7 +78,8 @@ private fun SideBarItem(icon: IconSource, name: String, isSelected: Boolean, onC
         Modifier
             .height(IntrinsicSize.Max)
             .ifThen(isSelected) {
-                background(myColors.onBackground / 0.05f)
+                if (myColors.isAeroTheme) aeroSelectedRow(myColors, RoundedCornerShape(4.dp))
+                else background(myColors.onBackground / 0.05f)
             }
             .selectable(
                 selected = isSelected,

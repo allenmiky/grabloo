@@ -77,6 +77,8 @@ import com.abdownloadmanager.shared.util.ui.WithTitleBarDirection
 import com.abdownloadmanager.shared.util.ui.icon.MyIcons
 import com.abdownloadmanager.shared.util.ui.myColors
 import com.abdownloadmanager.shared.util.ui.theme.myShapes
+import com.abdownloadmanager.shared.ui.modifier.aeroGlassButton
+import com.abdownloadmanager.shared.ui.modifier.aeroWindowChrome
 import com.abdownloadmanager.shared.util.ui.theme.myTextSizes
 import com.abdownloadmanager.shared.util.ui.widget.MyIcon
 import ir.amirab.downloader.downloaditem.DownloadJobStatus
@@ -723,9 +725,10 @@ private fun IdmToolbar(component: HomeComponent) {
         Modifier
             .fillMaxWidth()
             .background(myColors.toolbar)
-            .padding(horizontal = 8.dp, vertical = 4.dp),
+            .padding(horizontal = 8.dp, vertical = 4.dp)
+            .let { if (myColors.isAeroTheme) it.aeroWindowChrome(myColors) else it },
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         PrimaryToolbarButton(
             icon = MyIcons.add,
@@ -759,12 +762,21 @@ private fun PrimaryToolbarButton(
     Tooltip(title.asStringSource()) {
         Row(
             Modifier
-                .height(26.dp)
+                .padding(vertical = 2.dp)
+                .ifThen(!myColors.isAeroTheme) { height(26.dp) }
                 .clip(buttonShape)
                 .let { base ->
-                    if (myColors.isAnimeTheme) base.border(1.dp, myColors.primaryVariant, buttonShape) else base
+                    if (myColors.isAeroTheme) {
+                        base.aeroGlassButton(isPrimary = true, colors = myColors, hovered = isHovered)
+                    } else if (myColors.isAnimeTheme) {
+                        base.border(1.dp, myColors.primaryVariant, buttonShape)
+                    } else {
+                        base
+                    }
                 }
-                .background(if (isHovered) myColors.primaryVariant else myColors.primary)
+                .let { base ->
+                    if (myColors.isAeroTheme) base else base.background(if (isHovered) myColors.primaryVariant else myColors.primary)
+                }
                 .clickable(
                     interactionSource = interactionSource,
                     indication = null,
@@ -802,10 +814,13 @@ private fun ToolbarAction(action: AnAction, customTitle: String? = null) {
     Tooltip(displayTitle.asStringSource()) {
         Row(
             Modifier
-                .height(26.dp)
+                .padding(vertical = 2.dp)
+                .ifThen(!myColors.isAeroTheme) { height(26.dp) }
                 .clip(buttonShape)
                 .let { base ->
-                    if (myColors.isAnimeTheme) {
+                    if (myColors.isAeroTheme) {
+                        base.aeroGlassButton(isPrimary = false, colors = myColors, enabled = enabled, hovered = isHovered)
+                    } else if (myColors.isAnimeTheme) {
                         val borderTint = if (isHovered && enabled) {
                             myColors.primary / 0.7f
                         } else {
@@ -816,21 +831,24 @@ private fun ToolbarAction(action: AnAction, customTitle: String? = null) {
                         base
                     }
                 }
-                .background(
-                    when {
-                        myColors.isAnimeTheme && isHovered && enabled -> myColors.control
-                        myColors.isAnimeTheme -> myColors.surface
-                        isHovered && enabled -> myColors.onBackground / 0.094f
-                        myColors.isLight -> myColors.onBackground / 0.04f
-                        else -> myColors.contrast / 0.2f
-                    }
-                )
+                .let { base ->
+                    if (myColors.isAeroTheme) base
+                    else base.background(
+                        when {
+                            myColors.isAnimeTheme && isHovered && enabled -> myColors.control
+                            myColors.isAnimeTheme -> myColors.surface
+                            isHovered && enabled -> myColors.onBackground / 0.094f
+                            myColors.isLight -> myColors.onBackground / 0.04f
+                            else -> myColors.contrast / 0.2f
+                        }
+                    )
+                }
                 .clickable(
                     enabled = enabled,
                     interactionSource = interactionSource,
                     indication = null,
                 ) { action() }
-                .ifThen(!enabled) { alpha(0.4f) }
+                .ifThen(!enabled && !myColors.isAeroTheme) { alpha(0.4f) }
                 .padding(horizontal = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center,

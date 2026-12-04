@@ -41,6 +41,10 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import com.abdownloadmanager.shared.ui.widget.Help
 import com.abdownloadmanager.shared.ui.widget.rememberMyComponentRectPositionProvider
+import com.abdownloadmanager.shared.ui.modifier.aeroRecessedField
+import com.abdownloadmanager.shared.ui.modifier.aeroGlassButton
+import com.abdownloadmanager.shared.ui.modifier.aeroSelectedRow
+import com.abdownloadmanager.shared.ui.modifier.aeroGlassBevel
 import com.abdownloadmanager.shared.util.div
 import com.abdownloadmanager.shared.util.ui.MultiplatformVerticalScrollbar
 import com.abdownloadmanager.shared.util.ui.theme.myShapes
@@ -112,15 +116,15 @@ fun <T> RenderSpinner(
     Box {
         Row(
             modifier = modifier
-                .clip(shape)
+                .ifThen(myColors.isAeroTheme) { aeroRecessedField(myColors, shape) }
+                .ifThen(!myColors.isAeroTheme) { clip(shape) }
                 .height(24.dp)
                 .onGloballyPositioned {
                     widthForPopup = with(density) {
                         it.size.width.toDp()
                     }
                 }
-                .background(myColors.control)
-                .border(borderWidth, borderColor, shape)
+                .ifThen(!myColors.isAeroTheme) { background(myColors.control).border(borderWidth, borderColor, shape) }
                 .clickable(enabled = enabled) {
                     isOpen = true
                 },
@@ -140,7 +144,8 @@ fun <T> RenderSpinner(
                     Modifier
                         .fillMaxHeight()
                         .width(22.dp)
-                        .background(myColors.primary),
+                        .ifThen(myColors.isAeroTheme) { aeroGlassButton(true, myColors, shape, enabled) }
+                        .ifThen(!myColors.isAeroTheme) { background(myColors.primary) },
                     contentAlignment = Alignment.Center
                 ) {
                     Column(
@@ -212,7 +217,8 @@ fun <T> RenderSpinner(
                             .focusRequester(focusRequester)
                             .focusable()
                             .background(myColors.surface)
-                            .border(borderWidth, borderColor, shape)
+                            .border(borderWidth, if (myColors.isAeroTheme) Color(0xFF7DA2CE) else borderColor, shape)
+                            .ifThen(myColors.isAeroTheme) { aeroGlassBevel(shape) }
                             .padding(borderWidth)
                             .clip(shape)
                             .verticalScroll(scrollState)
@@ -226,11 +232,8 @@ fun <T> RenderSpinner(
                                             .onGloballyPositioned {
                                                 possibleValuePositions[index] = it.positionInParent().y
                                             }
-                                            .ifThen(isIndicating) {
-                                                background(
-                                                    myColors.onBackground / 0.05f
-                                                )
-                                            }
+                                            .ifThen(myColors.isAeroTheme && (isIndicating || p == value)) { aeroSelectedRow(myColors, shape) }
+                                            .ifThen(!myColors.isAeroTheme && isIndicating) { background(myColors.onBackground / 0.05f) }
                                             .heightIn(mySpacings.thumbSize)
                                             .clickable(onClick = {
                                                 isOpen = false

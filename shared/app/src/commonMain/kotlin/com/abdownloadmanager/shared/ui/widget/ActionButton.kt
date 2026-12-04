@@ -31,6 +31,7 @@ import androidx.compose.ui.text.style.TextAlign
 import com.abdownloadmanager.shared.util.ui.theme.myShapes
 import com.abdownloadmanager.shared.util.ui.theme.myTextSizes
 import ir.amirab.util.ifThen
+import com.abdownloadmanager.shared.ui.modifier.aeroGlassBevel
 
 @Composable
 fun ActionButton(
@@ -78,6 +79,7 @@ fun ActionButton(
         else -> brushOr(backgroundColor, normalBg)
     }
     val defaultIdleBorderColor = when {
+        mColors.isAeroTheme -> Color(0xFF8CA8C4)
         mColors.isAnimeTheme -> mColors.divider
         mColors.isGrabboMacTheme -> mColors.divider
         mColors.isLight -> mColors.divider
@@ -119,6 +121,7 @@ fun ActionButton(
                 shape
             )
             .background(currentBg)
+            .ifThen(mColors.isAeroTheme) { aeroGlassBevel(shape) }
             .combinedClickable(
                 enabled = enabled,
                 interactionSource = interactionSource,

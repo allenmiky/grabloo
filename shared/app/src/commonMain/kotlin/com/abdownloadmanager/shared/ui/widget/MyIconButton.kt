@@ -39,6 +39,7 @@ import ir.amirab.util.compose.IconSource
 import ir.amirab.util.compose.StringSource
 import ir.amirab.util.compose.modifiers.autoMirror
 import ir.amirab.util.ifThen
+import com.abdownloadmanager.shared.ui.modifier.aeroGlassButton
 
 @Composable
 fun alphaFlicker(): Float {
@@ -142,6 +143,9 @@ fun IconActionButtonWithBrush(
                     }
                     .clip(shape)
                     .background(if (enabled) backgroundColor else disabledBackgroundColor)
+                    .ifThen(myColors.isAeroTheme) {
+                        aeroGlassButton(isPrimary = false, colors = myColors, shape = shape, enabled = enabled)
+                    }
                     .hoverable(interactionSource)
                     .clickable(
                         enabled = enabled,

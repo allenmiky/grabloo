@@ -73,7 +73,7 @@ val desktopFlatShapes = MyShapes(
 )
 
 val desktopAeroShapes = MyShapes(
-    defaultRounded = RoundedCornerShape(8.dp)
+    defaultRounded = RoundedCornerShape(5.dp)
 )
 
 val desktopGrabboMacShapes = MyShapes(
@@ -98,8 +98,9 @@ actual fun myPlatformShapes(themeId: String): MyShapes {
     return when (themeId) {
         "flat_day", "flat_dark" -> desktopFlatShapes
         "kuro_akane" -> desktopAnimeFlatShapes
-        "aero_aqua" -> desktopAeroShapes
+        "aero_aqua", "aero_aqua_dark" -> desktopAeroShapes
         "grabbo_mac_dark" -> desktopGrabboMacShapes
+        "auro_round" -> desktopGrabboMacShapes
         else -> desktopShapes
     }
 }

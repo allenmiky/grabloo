@@ -35,12 +35,15 @@ import ir.amirab.downloader.monitor.ProcessingDownloadItemState
 import ir.amirab.downloader.utils.ExceptionUtils
 import ir.amirab.util.compose.resources.MyStringResource
 import ir.amirab.util.compose.resources.myStringResource
+import ir.amirab.util.ifThen
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.format
 import kotlinx.datetime.periodUntil
 import kotlinx.datetime.toLocalDateTime
+import com.abdownloadmanager.shared.ui.modifier.aeroGlassPill
+import com.abdownloadmanager.shared.ui.modifier.aeroRecessedField
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
@@ -276,6 +279,7 @@ fun StatusCell(
                     SimpleStatus(
                         myStringResource(itemState.status.toStringResource()),
                         myColors.success,
+                        aeroStyle = AeroStatusPillStyle.Finished,
                     )
                     Spacer(Modifier.height(2.dp))
                     ProgressStatus(
@@ -291,6 +295,7 @@ fun StatusCell(
                 SimpleStatus(
                     myStringResource(Res.string.finished),
                     myColors.success,
+                    aeroStyle = AeroStatusPillStyle.Finished,
                 )
                 Spacer(Modifier.height(2.dp))
                 ProgressStatus(
@@ -368,17 +373,60 @@ private fun DownloadProgressStatus.toStringResource(): MyStringResource {
     }
 }
 
+private enum class AeroStatusPillStyle {
+    Finished, Paused, Active, Added, Error
+}
+
 @Composable
 private fun SimpleStatus(
     string: String,
-    color: Color = LocalContentColor.current
+    color: Color = LocalContentColor.current,
+    aeroStyle: AeroStatusPillStyle = AeroStatusPillStyle.Active,
 ) {
+    val (pillGradient, pillBorder, pillText) = when (aeroStyle) {
+        AeroStatusPillStyle.Finished -> Triple(
+            Brush.verticalGradient(if (myColors.isAeroDarkTheme) listOf(Color(0xFF264B34), Color(0xFF1E3A29)) else listOf(Color(0xFFE6F9EC), Color(0xFFC5F0D2))),
+            if (myColors.isAeroDarkTheme) Color(0xFF5BAD75) else Color(0xFF6AC986),
+            if (myColors.isAeroDarkTheme) Color(0xFFB5F0C4) else Color(0xFF135D29),
+        )
+        AeroStatusPillStyle.Paused -> Triple(
+            Brush.verticalGradient(if (myColors.isAeroDarkTheme) listOf(Color(0xFF514021), Color(0xFF433217)) else listOf(Color(0xFFFFF4E0), Color(0xFFFFE0A8))),
+            if (myColors.isAeroDarkTheme) Color(0xFFD6A347) else Color(0xFFE5A94C),
+            if (myColors.isAeroDarkTheme) Color(0xFFFFE0A3) else Color(0xFF7A4500),
+        )
+        AeroStatusPillStyle.Active -> Triple(
+            Brush.verticalGradient(if (myColors.isAeroDarkTheme) listOf(Color(0xFF21425E), Color(0xFF19364E)) else listOf(Color(0xFFE5F3FF), Color(0xFFC2E2FF))),
+            if (myColors.isAeroDarkTheme) Color(0xFF5A9ED5) else Color(0xFF6BB0EB),
+            if (myColors.isAeroDarkTheme) Color(0xFFB9DEFF) else Color(0xFF0D4C8A),
+        )
+        AeroStatusPillStyle.Added -> Triple(
+            Brush.verticalGradient(if (myColors.isAeroDarkTheme) listOf(Color(0xFF354452), Color(0xFF2B3946)) else listOf(Color(0xFFF2F6FA), Color(0xFFE2EAF2))),
+            if (myColors.isAeroDarkTheme) Color(0xFF8296A9) else Color(0xFFB5C7D9),
+            if (myColors.isAeroDarkTheme) Color(0xFFD7E2ED) else Color(0xFF3B4D61),
+        )
+        AeroStatusPillStyle.Error -> Triple(
+            Brush.verticalGradient(if (myColors.isAeroDarkTheme) listOf(Color(0xFF4A151B), Color(0xFF2E0D11)) else listOf(Color(0xFFFDECEC), Color(0xFFF9CACA))),
+            if (myColors.isAeroDarkTheme) Color(0xFFC94A53) else Color(0xFFE07A7A),
+            if (myColors.isAeroDarkTheme) Color(0xFFFFD6D9) else Color(0xFF8A1C1C),
+        )
+    }
     Text(
         text = string,
+        modifier = if (myColors.isAeroTheme) {
+            Modifier
+                .aeroGlassPill(
+                    colors = myColors,
+                    tint = pillBorder,
+                    shape = RoundedCornerShape(4.dp),
+                    gradient = pillGradient,
+                    borderColor = pillBorder,
+                )
+                .padding(horizontal = 5.dp, vertical = 1.dp)
+        } else Modifier,
         maxLines = 1,
         fontSize = myTextSizes.base,
         overflow = TextOverflow.Ellipsis,
-        color = color,
+        color = if (myColors.isAeroTheme) pillText else color,
     )
 }
 
@@ -425,6 +473,23 @@ private fun ProgressAndPercent(
     } else {
         null
     }
+    val aeroFill = if (myColors.isAeroTheme) when (status) {
+        DownloadProgressStatus.Paused, DownloadProgressStatus.Added -> Brush.verticalGradient(
+            0.0f to Color(0xFFFFD166), 0.48f to Color(0xFFF59E0B),
+            0.50f to Color(0xFFD97706), 1.0f to Color(0xFFFBBF24),
+        )
+        DownloadProgressStatus.Downloading, DownloadProgressStatus.Resuming -> Brush.verticalGradient(
+            0.0f to Color(0xFF6BC4FF), 0.48f to Color(0xFF2B95EB),
+            0.50f to Color(0xFF1476D1), 1.0f to Color(0xFF2693EB),
+        )
+        else -> background
+    } else background
+    val aeroStyle = when (status) {
+        DownloadProgressStatus.Error, DownloadProgressStatus.Retrying -> AeroStatusPillStyle.Error
+        DownloadProgressStatus.Paused -> AeroStatusPillStyle.Paused
+        DownloadProgressStatus.Added -> AeroStatusPillStyle.Added
+        DownloadProgressStatus.CreatingFile, DownloadProgressStatus.Resuming, DownloadProgressStatus.Downloading -> AeroStatusPillStyle.Active
+    }
 
     var statusString = myStringResource(
         if (isWaiting) {
@@ -448,12 +513,13 @@ private fun ProgressAndPercent(
                 myColors.error
             } else {
                 LocalContentColor.current
-            }
+            },
+            aeroStyle = aeroStyle,
         )
         if (status != DownloadProgressStatus.Added) {
             Spacer(Modifier.height(2.dp))
             ProgressStatus(
-                percent, progressBackground, progressFillColor
+                percent, if (myColors.isAeroTheme) aeroFill else progressBackground, progressFillColor
             )
         }
     }
@@ -469,9 +535,9 @@ private fun ProgressStatus(
     Box(
         Modifier
             .fillMaxWidth()
-            .height(4.dp)
-            .clip(shape)
-            .background(myColors.divider)
+            .height(if (myColors.isAeroTheme) 7.dp else 4.dp)
+            .ifThen(myColors.isAeroTheme) { aeroRecessedField(myColors, shape) }
+            .ifThen(!myColors.isAeroTheme) { clip(shape).background(myColors.divider) }
         ) {
             if (percent != null) {
                 val w = (percent / 100f).coerceIn(0f..1f)
@@ -486,6 +552,9 @@ private fun ProgressStatus(
                         )
                         .clip(shape)
                         .background(fillColor?.let { SolidColor(it) } ?: background)
+                        .ifThen(myColors.isAeroTheme) {
+                            border(1.dp, Color(0xFF8CA8C4), shape)
+                        }
                     )
         }
     }

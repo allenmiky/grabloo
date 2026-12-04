@@ -85,55 +85,78 @@ data class MyColors(
      * Aero theme uses 3D glassy Windows 7 style with rounded corners, gradients, shadows,
      * glass transparency and strong highlights.
      */
-    val isAeroTheme: Boolean get() = id == "aero_aqua"
+    val isAeroTheme: Boolean get() = id == "aero_aqua" || id == "aero_aqua_dark"
+    val isAeroDarkTheme: Boolean get() = id == "aero_aqua_dark"
 
     /** Soft macOS inspired surfaces, controls and elevation. */
     val isGrabboMacTheme: Boolean get() = id == "grabbo_mac_dark"
 
-    /** Shadow elevation used by buttons - Aero themes get extra elevation for 3D effect. */
+    /** Shadow elevation used by buttons - crisp subtle lift, no muddy halos. */
     val buttonElevation: Dp get() = when {
         isFlatTheme -> 0.dp
-        isAeroTheme -> 6.dp
+        isAeroTheme -> 2.dp
         isGrabboMacTheme -> 3.dp
         else -> 4.dp
     }
 
-    /** Shadow elevation used by menus, tooltips and notifications - Aero gets deeper shadows. */
+    /** Shadow elevation used by menus, tooltips and notifications. */
     val menuElevation: Dp get() = when {
         isFlatTheme -> 0.dp
-        isAeroTheme -> 24.dp
+        isAeroTheme -> 12.dp
         isGrabboMacTheme -> 18.dp
         else -> 16.dp
     }
 
-    /** Glass overlay color for Aero theme - translucent glass effect. */
-    val glassOverlayColor: Color get() = if (isAeroTheme) Color(0xFF42A5F5).copy(alpha = 0.18f) else Color.Transparent
+    /** Glass overlay color for Aero theme - subtle icy tint. */
+    val glassOverlayColor: Color get() = if (isAeroTheme) Color(0xFF2B95EB).copy(alpha = 0.10f) else Color.Transparent
 
-    /** Glass highlight color for Aero theme - bright glass reflection. */
-    val glassHighlightColor: Color get() = if (isAeroTheme) Color(0xFFFFFFFF).copy(alpha = 0.45f) else Color.Transparent
+    /** Glass highlight color for Aero theme - crisp top bevel reflection. */
+    val glassHighlightColor: Color get() = if (isAeroTheme) Color.White.copy(alpha = 0.75f) else Color.Transparent
 
-    /** Glass border color for Aero theme - subtle glass edge. */
-    val glassBorderColor: Color get() = if (isAeroTheme) Color(0xFF81D4FA) else Color.Transparent
+    /** Glass border color for Aero theme - sharp Aero chrome edge. */
+    val glassBorderColor: Color get() = if (isAeroTheme) Color(0xFF9AC2E2) else Color.Transparent
 
-    /** Glass panel inner shadow color for Aero theme - depth effect. */
-    val glassInnerShadow: Color get() = if (isAeroTheme) Color(0x000000).copy(alpha = 0.10f) else Color.Transparent
+    /** Glass panel inner shadow color for Aero theme. */
+    val glassInnerShadow: Color get() = if (isAeroTheme) Color(0xFF0C365C).copy(alpha = 0.08f) else Color.Transparent
 
-    /** Aero button highlight overlay - bright top highlight. */
-    val aeroButtonHighlight: Color get() = if (isAeroTheme) Color(0xFFFFFFFF).copy(alpha = 0.35f) else Color.Transparent
+    /** Aero button highlight overlay - top half glass sheen. */
+    val aeroButtonHighlight: Color get() = if (isAeroTheme) Color.White.copy(alpha = 0.45f) else Color.Transparent
 
-    /** Aero button bottom shadow - depth at bottom edge. */
-    val aeroButtonBottomShadow: Color get() = if (isAeroTheme) Color(0x000000).copy(alpha = 0.20f) else Color.Transparent
+    /** Aero button bottom shadow - subtle bottom bevel. */
+    val aeroButtonBottomShadow: Color get() = if (isAeroTheme) Color(0xFF0C365C).copy(alpha = 0.14f) else Color.Transparent
+
+    /** Authentic Windows 7 Explorer glossy icy-blue selection row gradient. */
+    val aeroSelectionGradient: Brush by lazy {
+        if (isAeroDarkTheme) {
+            Brush.verticalGradient(
+                0.0f to Color(0xFF446A8A),
+                0.48f to Color(0xFF355B7B),
+                0.52f to Color(0xFF284C6B),
+                1.0f to Color(0xFF355B7B),
+            )
+        } else {
+            Brush.verticalGradient(
+                0.0f to Color(0xFFEDF7FF),
+                0.48f to Color(0xFFD8EEFE),
+                0.52f to Color(0xFFC4E4FC),
+                1.0f to Color(0xFFD4ECFE)
+            )
+        }
+    }
+
+    /** Crisp sky-blue outer border for selected rows and focused Aero controls. */
+    val aeroSelectionBorder: Color get() = Color(0xFF7DA2CE)
 
     val primaryButtonGradient: Brush by lazy {
         if (isFlatTheme) {
             SolidColor(primary)
         } else if (isAeroTheme) {
-            Brush.linearGradient(listOf(
-                Color(0xFFFFFFFF).copy(alpha = 0.45f),
-                primaryVariant,
-                primary,
-                Color(0x000000).copy(alpha = 0.12f)
-            ))
+            Brush.verticalGradient(
+                0.0f to Color(0xFF6BC4FF),
+                0.48f to Color(0xFF2B95EB),
+                0.50f to Color(0xFF1476D1),
+                1.0f to Color(0xFF2693EB)
+            )
         } else {
             Brush.verticalGradient(listOf(primaryVariant, primary))
         }
@@ -143,12 +166,21 @@ data class MyColors(
         if (isFlatTheme) {
             SolidColor(secondaryButtonTop)
         } else if (isAeroTheme) {
-            Brush.linearGradient(listOf(
-                Color(0xFFFFFFFF).copy(alpha = 0.35f),
-                secondaryVariant,
-                secondary,
-                Color(0x000000).copy(alpha = 0.10f)
-            ))
+            if (isAeroDarkTheme) {
+                Brush.verticalGradient(
+                    0.0f to Color(0xFF60788D),
+                    0.48f to Color(0xFF4B6379),
+                    0.50f to Color(0xFF354D63),
+                    1.0f to Color(0xFF455D73),
+                )
+            } else {
+                Brush.verticalGradient(
+                    0.0f to Color(0xFFFFFFFF),
+                    0.48f to Color(0xFFF1F7FC),
+                    0.50f to Color(0xFFDCEBF7),
+                    1.0f to Color(0xFFEAF4FC)
+                )
+            }
         } else {
             Brush.verticalGradient(listOf(secondaryButtonTop, secondaryButtonBottom))
         }
@@ -167,12 +199,21 @@ data class MyColors(
         if (isFlatTheme) {
             SolidColor(toolbar)
         } else if (isAeroTheme) {
-            Brush.verticalGradient(listOf(
-                Color(0xFFFFFFFF).copy(alpha = 0.50f),
-                toolbar,
-                background,
-                Color(0x000000).copy(alpha = 0.10f)
-            ))
+            if (isAeroDarkTheme) {
+                Brush.verticalGradient(
+                    0.0f to Color(0xFF344D63),
+                    0.45f to Color(0xFF293F54),
+                    0.55f to Color(0xFF1E3246),
+                    1.0f to Color(0xFF2A4055),
+                )
+            } else {
+                Brush.verticalGradient(
+                    0.0f to Color(0xFFF3F9FE),
+                    0.45f to Color(0xFFDFEFFC),
+                    0.55f to Color(0xFFCFE6F9),
+                    1.0f to Color(0xFFE1F0FC)
+                )
+            }
         } else {
             Brush.verticalGradient(listOf(toolbar, background))
         }
@@ -188,17 +229,17 @@ data class MyColors(
         if (isFlatTheme) {
             SolidColor(primary)
         } else if (isAeroTheme) {
-            Brush.linearGradient(listOf(
-                Color(0xFFFFFFFF).copy(alpha = 0.40f),
-                primaryVariant,
-                primary,
-                Color(0x000000).copy(alpha = 0.10f)
-            ))
+            Brush.verticalGradient(
+                0.0f to Color(0xFF6BC4FF),
+                0.48f to Color(0xFF2B95EB),
+                0.50f to Color(0xFF1476D1),
+                1.0f to Color(0xFF2693EB)
+            )
         } else {
             Brush.linearGradient(primaryGradientColors)
         }
     }
-    val onPrimaryGradient = if (isFlatTheme) onPrimary else if (isAeroTheme) Color(0xFF1565C0) else Color.White
+    val onPrimaryGradient = if (isFlatTheme) onPrimary else Color.White
 
     fun selectionGradient(
         startAlpha: Float = 1f, endAlpha: Float = 0f,

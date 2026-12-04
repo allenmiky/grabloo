@@ -45,6 +45,8 @@ import com.abdownloadmanager.shared.util.ui.icon.MyIcons
 import com.abdownloadmanager.shared.util.ui.theme.myShapes
 import com.abdownloadmanager.shared.util.ui.theme.mySpacings
 import com.abdownloadmanager.shared.util.ui.theme.myTextSizes
+import com.abdownloadmanager.shared.ui.modifier.aeroRecessedField
+import com.abdownloadmanager.shared.ui.modifier.aeroGlassPill
 import com.abdownloadmanager.shared.util.ui.widget.MyIcon
 import ir.amirab.downloader.downloaditem.DownloadJobStatus
 import ir.amirab.downloader.monitor.*
@@ -54,6 +56,7 @@ import ir.amirab.util.compose.IconSource
 import ir.amirab.util.compose.StringSource
 import ir.amirab.util.compose.asStringSource
 import ir.amirab.util.compose.resources.myStringResource
+import ir.amirab.util.ifThen
 
 enum class SingleDownloadPageSections(
     val title: StringSource,
@@ -182,7 +185,7 @@ fun ProgressDownloadPage(
                     RenderParts(
                         itemState.parts,
                         Modifier
-                            .height(3.dp)
+                            .height(if (myColors.isAeroTheme) 5.dp else 3.dp)
                             .clip(RoundedCornerShape(2.dp))
                             .background(myColors.onBackground / 15)
                     )
@@ -375,24 +378,38 @@ private fun DownloadStatusTagRow(itemState: ProcessingDownloadItemState) {
     ) {
         Row(
             Modifier
-                .clip(tagShape)
-                .background(tag.color / 14)
-                .border(1.dp, tag.color / 35, tagShape)
+                .ifThen(myColors.isAeroTheme) { aeroGlassPill(myColors, tag.color, tagShape) }
+                .ifThen(!myColors.isAeroTheme) {
+                    clip(tagShape)
+                        .background(tag.color / 14)
+                        .border(1.dp, tag.color / 35, tagShape)
+                }
                 .padding(horizontal = 6.dp, vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            val isError = tag.color == myColors.error
+            val dotColor = if (isError) {
+                if (myColors.isLight) Color(0xFFD93025) else Color(0xFFFF5C66)
+            } else {
+                tag.color
+            }
+            val textColor = if (isError) {
+                if (myColors.isLight) Color(0xFF8A1C1C) else Color(0xFFFFD6D9)
+            } else {
+                tag.color
+            }
             Box(
                 Modifier
                     .size(6.dp)
                     .clip(CircleShape)
-                    .background(tag.color)
+                    .background(dotColor)
             )
             Spacer(Modifier.width(5.dp))
             Text(
                 text = tag.label,
                 fontSize = myTextSizes.xs,
                 fontWeight = FontWeight.Medium,
-                color = tag.color,
+                color = textColor,
                 maxLines = 1,
             )
         }
@@ -450,17 +467,58 @@ private fun RenderProgressBar(itemState: IDownloadItemState) {
         }
     }
 
+    val aeroProgressFill = if (myColors.isAeroTheme) {
+        when (status) {
+            is DownloadJobStatus.Finished -> Brush.verticalGradient(
+                0.0f to Color(0xFF6BE57E),
+                0.48f to Color(0xFF2EB844),
+                0.50f to Color(0xFF1E9B33),
+                1.0f to Color(0xFF3AD152)
+            )
+            is DownloadJobStatus.Canceled -> if (ExceptionUtils.isNormalCancellation(status.e)) {
+                myColors.warningGradient
+            } else {
+                myColors.errorGradient
+            }
+            DownloadJobStatus.IDLE -> myColors.warningGradient
+            is DownloadJobStatus.Retrying -> myColors.errorGradient
+            DownloadJobStatus.Finished -> Brush.verticalGradient(
+                0.0f to Color(0xFF6BE57E),
+                0.48f to Color(0xFF2EB844),
+                0.50f to Color(0xFF1E9B33),
+                1.0f to Color(0xFF3AD152)
+            )
+            is DownloadJobStatus.PreparingFile -> myColors.infoGradient
+            DownloadJobStatus.Resuming,
+            DownloadJobStatus.Downloading -> when {
+                progress == 1f -> Brush.verticalGradient(
+                    0.0f to Color(0xFF6BE57E),
+                    0.48f to Color(0xFF2EB844),
+                    0.50f to Color(0xFF1E9B33),
+                    1.0f to Color(0xFF3AD152)
+                )
+                isSeeding -> myColors.infoGradient
+                isReceivingData -> myColors.primaryGradient
+                else -> myColors.warningGradient
+            }
+        }
+    } else {
+        background
+    }
+
     Box(
         Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(3.dp))
-            .height(5.dp)
-            .background(myColors.onBackground / 15)
+            .height(if (myColors.isAeroTheme) 8.dp else 5.dp)
+            .let {
+                if (myColors.isAeroTheme) it.aeroRecessedField(myColors, RoundedCornerShape(3.dp))
+                else it.clip(RoundedCornerShape(3.dp)).background(myColors.onBackground / 15)
+            }
     ) {
         if (progress != null && progress > 0f) {
             Box(
                 Modifier
-                    .background(background)
+                    .background(aeroProgressFill)
                     .fillMaxHeight()
                     .fillMaxWidth(
                         animateFloatAsState(
@@ -725,9 +783,11 @@ private fun StageProgressBar(percent: Int?) {
         Box(
             Modifier
                 .fillMaxWidth(0.9f)
-                .height(6.dp)
-                .clip(myShapes.defaultRounded)
-                .background(myColors.onBackground / 15)
+                .height(if (myColors.isAeroTheme) 8.dp else 6.dp)
+                .let {
+                    if (myColors.isAeroTheme) it.aeroRecessedField(myColors, RoundedCornerShape(3.dp))
+                    else it.clip(RoundedCornerShape(3.dp)).background(myColors.onBackground / 15)
+                }
         ) {
             val animatedProgress by animateFloatAsState(
                 targetValue = (percent / 100f).coerceIn(0f, 1f),
@@ -735,7 +795,18 @@ private fun StageProgressBar(percent: Int?) {
             )
             Box(
                 Modifier
-                    .background(myColors.primaryGradient)
+                    .background(
+                        if (myColors.isAeroTheme) {
+                            Brush.verticalGradient(
+                                0.0f to Color(0xFF6BE57E),
+                                0.48f to Color(0xFF2EB844),
+                                0.50f to Color(0xFF1E9B33),
+                                1.0f to Color(0xFF3AD152)
+                            )
+                        } else {
+                            myColors.primaryGradient
+                        }
+                    )
                     .fillMaxHeight()
                     .fillMaxWidth(animatedProgress)
             )
@@ -750,9 +821,11 @@ private fun IndeterminateStageBar() {
     Box(
         Modifier
             .fillMaxWidth(0.9f)
-            .height(6.dp)
-            .clip(myShapes.defaultRounded)
-            .background(myColors.onBackground / 15)
+            .height(if (myColors.isAeroTheme) 8.dp else 6.dp)
+            .let {
+                if (myColors.isAeroTheme) it.aeroRecessedField(myColors, RoundedCornerShape(3.dp))
+                else it.clip(RoundedCornerShape(3.dp)).background(myColors.onBackground / 15)
+            }
     )
 }
 
@@ -1099,17 +1172,32 @@ private fun RenderPart(part: UiPart, modifier: Modifier) {
         PartDownloadStatus.ReceivingData -> myColors.success
         PartDownloadStatus.Connecting -> myColors.warning
     }
+    val aeroPartBrush = when (part.status) {
+        is PartDownloadStatus.Canceled -> myColors.errorGradient
+        PartDownloadStatus.Completed, PartDownloadStatus.ReceivingData -> Brush.verticalGradient(
+            0.0f to Color(0xFF74ED87), 0.48f to Color(0xFF2EC446),
+            0.50f to Color(0xFF1C9E32), 1.0f to Color(0xFF42D95B),
+        )
+        PartDownloadStatus.IDLE, PartDownloadStatus.Connecting -> Brush.verticalGradient(
+            0.0f to Color(0xFFFFD166), 0.48f to Color(0xFFF59E0B),
+            0.50f to Color(0xFFD97706), 1.0f to Color(0xFFFBBF24),
+        )
+    }
     Row(modifier) {
         Box(
             Modifier
                 .fillMaxSize()
+                .let {
+                    if (myColors.isAeroTheme) it.aeroRecessedField(myColors, RoundedCornerShape(3.dp))
+                    else it
+                }
         ) {
             Box(
                 Modifier
                     .align(Alignment.CenterStart)
-                    .fillMaxWidth(partProgress)
                     .fillMaxHeight()
-                    .background(foregroundColor)
+                    .fillMaxWidth(partProgress)
+                    .background(if (myColors.isAeroTheme) aeroPartBrush else Brush.verticalGradient(listOf(foregroundColor, foregroundColor)))
             )
         }
     }

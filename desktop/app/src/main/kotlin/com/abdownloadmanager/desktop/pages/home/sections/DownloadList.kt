@@ -44,6 +44,7 @@ import com.abdownloadmanager.shared.util.category.CategoryManager
 import com.abdownloadmanager.shared.util.category.rememberCategoryOf
 import com.abdownloadmanager.shared.util.downloaderror.DownloadErrorReason
 import com.abdownloadmanager.shared.util.ui.theme.myShapes
+import com.abdownloadmanager.shared.ui.modifier.aeroSelectedRow
 import ir.amirab.downloader.monitor.*
 import ir.amirab.util.compose.resources.myStringResource
 import ir.amirab.util.compose.StringSource
@@ -275,9 +276,12 @@ fun DownloadList(
                                 )
                                 .let {
                                     if (isSelected) {
-                                        it
-                                            .border(1.dp, myColors.selectedRow, shape)
-                                            .background(myColors.selectedRow)
+                                        if (myColors.isAeroTheme) {
+                                            it.aeroSelectedRow(myColors)
+                                        } else {
+                                            it.border(1.dp, myColors.primary.copy(alpha = 0.55f), shape)
+                                                .background(myColors.selectedRow)
+                                        }
                                     } else {
                                         it.border(1.dp, Color.Transparent)
                                             .background(if (index % 2 == 1) myColors.alternateRow else Color.Transparent)

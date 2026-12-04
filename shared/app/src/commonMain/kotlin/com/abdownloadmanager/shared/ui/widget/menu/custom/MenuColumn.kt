@@ -13,8 +13,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.abdownloadmanager.shared.util.ui.myColors
+import com.abdownloadmanager.shared.ui.modifier.aeroGlassBevel
 
 @Composable
 fun MenuColumn(
@@ -33,8 +35,9 @@ fun MenuColumn(
             .clip(shape)
             .width(IntrinsicSize.Max)
             .widthIn(120.dp)
-            .border(1.dp, myColors.surface, shape)
+            .border(1.dp, if (myColors.isAeroTheme) Color(0xFF7DA2CE) else myColors.surface, shape)
             .background(myColors.menuGradientBackground)
+            .let { if (myColors.isAeroTheme) it.aeroGlassBevel(shape) else it }
             .padding(horizontal = 0.dp, vertical = 0.dp)
     ) {
         content()

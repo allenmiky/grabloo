@@ -87,7 +87,12 @@ private fun FrameWindowScope.CustomWindowFrame(
             Modifier
                 .fillMaxSize()
                 .clip(windowShape)
-                .border(1.dp, if (isLight) myColors.divider else Color.Black, windowShape)
+                .border(1.dp, if (myColors.isAeroTheme) myColors.aeroSelectionBorder else if (isLight) myColors.divider else Color.Black, windowShape)
+                .background(background)
+        } else if (myColors.isAeroTheme) {
+            Modifier
+                .fillMaxSize()
+                .border(1.dp, myColors.aeroSelectionBorder, windowShape)
                 .background(background)
         } else {
             Modifier

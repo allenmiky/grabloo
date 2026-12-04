@@ -35,6 +35,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.state.ToggleableState
@@ -45,6 +47,7 @@ import com.abdownloadmanager.shared.util.ui.WithContentAlpha
 import com.abdownloadmanager.shared.util.ui.theme.mySpacings
 import ir.amirab.util.compose.modifiers.silentClickable
 import ir.amirab.util.compose.resources.myStringResource
+import com.abdownloadmanager.shared.ui.modifier.aeroGlassBevel
 
 @Composable
 fun CheckBox(
@@ -58,13 +61,26 @@ fun CheckBox(
     shape: Shape = if (myColors.isFlatTheme) RectangleShape else RoundedCornerShape(25)
 ) {
     val isFocused by interactionSource.collectIsFocusedAsState()
+    val checkboxShape = if (myColors.isAeroTheme) RoundedCornerShape(3.dp) else shape
     Box(
         modifier
             .ifThen(!enabled) {
                 alpha(0.5f)
             }
             .size(size)
-            .clip(shape)
+            .clip(checkboxShape)
+            .ifThen(myColors.isAeroTheme) {
+                background(
+                    if (value) Brush.verticalGradient(
+                        0.0f to Color(0xFF6BC4FF),
+                        0.48f to Color(0xFF2B95EB),
+                        0.50f to Color(0xFF1476D1),
+                        1.0f to Color(0xFF2693EB),
+                    ) else if (myColors.isAeroDarkTheme) {
+                        Brush.verticalGradient(listOf(Color(0xFF2A3E51), Color(0xFF1C2D3D)))
+                    } else Brush.verticalGradient(listOf(Color.White, Color(0xFFEAF4FC)))
+                )
+            }
             .triStateToggleable(
                 state = ToggleableState(value),
                 enabled = enabled,
@@ -75,13 +91,13 @@ fun CheckBox(
             )
     ) {
         val borderColor = if (isFocused) {
-            myColors.focusedBorderColor
+                    if (myColors.isAeroTheme) Color(0xFF6A94BD) else myColors.focusedBorderColor
         } else {
-            LocalContentColor.current / uncheckedAlpha
+                    if (myColors.isAeroTheme) Color(0xFF6A94BD) else LocalContentColor.current / uncheckedAlpha
         }
         Spacer(
             Modifier.matchParentSize()
-                .border(1.dp, borderColor, shape)
+                .border(1.dp, borderColor, checkboxShape)
         )
         AnimatedContent(
             value,
@@ -93,7 +109,17 @@ fun CheckBox(
             val m = Modifier
                 .fillMaxSize()
                 .alpha(animateFloatAsState(if (value) 1f else 0f).value)
-                .background(myColors.primaryGradient)
+                .background(
+                    if (myColors.isAeroTheme && value) Brush.verticalGradient(
+                        0.0f to Color(0xFF6BC4FF),
+                        0.48f to Color(0xFF2B95EB),
+                        0.50f to Color(0xFF1476D1),
+                        1.0f to Color(0xFF2693EB),
+                    ) else if (myColors.isAeroTheme && myColors.isAeroDarkTheme) Brush.verticalGradient(listOf(Color(0xFF2A3E51), Color(0xFF1C2D3D)))
+                    else if (myColors.isAeroTheme) Brush.verticalGradient(listOf(Color.White, Color(0xFFEAF4FC)))
+                    else myColors.primaryGradient
+                )
+                .ifThen(myColors.isAeroTheme && value) { aeroGlassBevel(checkboxShape) }
             if (it) {
                 MyIcon(
                     MyIcons.check,

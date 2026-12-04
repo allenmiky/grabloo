@@ -181,6 +181,7 @@ fun SidebarItem(
             }
             .background(
                 if (isSelected) myColors.selectedRow
+                else if (isHovered && myColors.isAeroTheme) myColors.primary / 0.14f
                 else if (isHovered) myColors.onBackground / 0.08f
                 else Color.Transparent
             )
@@ -246,6 +247,7 @@ private fun ReorderableListItemScope.CategorySidebarItem(
             }
             .background(
                 if (isSelected) myColors.selectedRow
+                else if (isHovered && myColors.isAeroTheme) myColors.primary / 0.14f
                 else if (isHovered) myColors.onBackground / 0.08f
                 else Color.Transparent
             )

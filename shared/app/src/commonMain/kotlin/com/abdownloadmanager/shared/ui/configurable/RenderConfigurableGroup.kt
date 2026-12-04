@@ -17,6 +17,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.abdownloadmanager.shared.util.ui.theme.myShapes
 import ir.amirab.util.ifThen
+import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.Color
+import com.abdownloadmanager.shared.ui.modifier.aeroGlassBevel
 
 @Composable
 fun RenderConfigurableGroup(
@@ -32,6 +35,9 @@ fun RenderConfigurableGroup(
         modifier
             .clip(myShapes.defaultRounded)
             .background(myColors.surface / 0.5f)
+            .ifThen(myColors.isAeroTheme) {
+                border(1.dp, Color(0xFFC2D9EC), myShapes.defaultRounded).aeroGlassBevel(myShapes.defaultRounded)
+            }
     ) {
         title?.rememberString()?.let {
             Text(
