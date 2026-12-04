@@ -6,12 +6,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.unit.dp
+import com.abdownloadmanager.shared.util.ui.theme.myShapes
 
 @Composable
 fun NavigateableItem(
@@ -19,11 +20,17 @@ fun NavigateableItem(
     onClick:()->Unit,
     content:@Composable ()->Unit,
 ){
-    val shape = RoundedCornerShape(12.dp)
+    val shape = myShapes.defaultRounded
     WithContentAlpha(if (isSelected)1f else 0.75f){
         Row(
             Modifier
                 .fillMaxWidth()
+                .shadow(
+                    myColors.buttonElevation,
+                    shape,
+                    ambientColor = myColors.shadowColor,
+                    spotColor = myColors.shadowColor,
+                )
                 .clip(shape)
                 .let {
                     if (isSelected) {

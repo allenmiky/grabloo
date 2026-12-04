@@ -132,7 +132,12 @@ private fun RenderNotification(
 ) {
     val shape = myShapes.defaultRounded
     Row(modifier
-        .shadow(4.dp, shape)
+        .shadow(
+            myColors.menuElevation,
+            shape,
+            ambientColor = myColors.shadowColor,
+            spotColor = myColors.shadowColor,
+        )
         .animateContentSize(alignment = alignment)
         .height(IntrinsicSize.Max)
         .fillMaxWidth()

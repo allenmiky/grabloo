@@ -11,6 +11,8 @@ sealed interface IDownloadCredentialsFromIntegration {
     val downloadPage: String?
 
     val suggestedName: String?
+    val selectedFormatId: String?
+    val selectedQualityId: String?
 }
 
 @SerialName("http")
@@ -34,6 +36,8 @@ data class HttpDownloadCredentialsFromIntegration(
     override val downloadPage: String? = null,
     override val suggestedName: String? = null,
     val browserProxy: BrowserProxyFromIntegration? = null,
+    override val selectedFormatId: String? = null,
+    override val selectedQualityId: String? = null,
 ) : IDownloadCredentialsFromIntegration
 
 @SerialName("hls")
@@ -44,6 +48,8 @@ data class HLSDownloadCredentialsFromIntegration(
     override val downloadPage: String? = null,
     override val suggestedName: String? = null,
     val browserProxy: BrowserProxyFromIntegration? = null,
+    override val selectedFormatId: String? = null,
+    override val selectedQualityId: String? = null,
 ) : IDownloadCredentialsFromIntegration
 
 @SerialName("yt-dlp")
@@ -57,7 +63,36 @@ data class YtDlpDownloadCredentialsFromIntegration(
     val thumbnailUrl: String? = null,
     val ytCookies: String? = null,
     val browserProxy: BrowserProxyFromIntegration? = null,
+    override val selectedFormatId: String? = null,
+    override val selectedQualityId: String? = null,
 ) : IDownloadCredentialsFromIntegration
+
+@Serializable
+data class ProbeQualitiesRequest(
+    val link: String,
+    val headers: Map<String, String>? = null,
+    val ytCookies: String? = null,
+    val browserProxy: BrowserProxyFromIntegration? = null,
+)
+
+@Serializable
+data class ProbedQualityModel(
+    val id: String,
+    val label: String,
+    val formatSelector: String? = null,
+    val fileSizeBytes: Long? = null,
+    val isAlternative: Boolean = false,
+    val isAudioOnly: Boolean = false,
+    val resolution: String? = null,
+    val extension: String? = null,
+)
+
+@Serializable
+data class ProbeQualitiesResponse(
+    val title: String? = null,
+    val qualities: List<ProbedQualityModel> = emptyList(),
+    val variantUrls: List<String> = emptyList(),
+)
 
 @Serializable
 data class AddDownloadOptionsFromIntegration(

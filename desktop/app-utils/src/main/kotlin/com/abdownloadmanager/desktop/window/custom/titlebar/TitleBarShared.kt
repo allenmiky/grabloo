@@ -15,12 +15,12 @@ import androidx.compose.foundation.onClick
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.abdownloadmanager.desktop.window.custom.TitlePosition
 import com.abdownloadmanager.desktop.window.custom.isWindowFocused
+import com.abdownloadmanager.desktop.window.custom.titlebar.windows.WindowsSystemButtons
 import com.abdownloadmanager.shared.ui.widget.Text
 import com.abdownloadmanager.shared.util.ui.WithContentAlpha
 import com.abdownloadmanager.shared.util.ui.WithContentColor
@@ -139,23 +139,24 @@ internal fun CommonRenderTitleBar(
     onRequestMinimize: (() -> Unit)?,
     onRequestToggleMaximize: (() -> Unit)?,
 ) {
+    // Flat themes and Kuro Akane drop the platform (mac style) traffic lights and use the square
+    // Windows 10 controls on the right, matching their sharp surfaces.
+    val useWindowsButtons = myColors.isFlatTheme || myColors.isAnimeTheme
+    val systemButtonsAtFirst = if (useWindowsButtons) false else titleBar.systemButtonsPosition.isLeft
+
     Row(
         modifier
             .height(titleBar.titleBarHeight)
-            .background(
-                Brush.verticalGradient(
-                    listOf(myColors.toolbar, myColors.background)
-                )
-            ),
+            .background(myColors.titleBarBackground),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        val systemButtonsAtFirst = titleBar.systemButtonsPosition.isLeft
-
         if (systemButtonsAtFirst) {
-            titleBar.RenderSystemButtons(
+            RenderTitleBarSystemButtons(
+                titleBar = titleBar,
+                useWindowsButtons = useWindowsButtons,
                 onRequestClose = onRequestClose,
                 onRequestMinimize = onRequestMinimize,
-                onToggleMaximize = onRequestToggleMaximize,
+                onRequestToggleMaximize = onRequestToggleMaximize,
             )
         }
         titleBar.RenderTitleBarContent(
@@ -167,11 +168,41 @@ internal fun CommonRenderTitleBar(
             end = end
         )
         if (!systemButtonsAtFirst) {
-            titleBar.RenderSystemButtons(
+            RenderTitleBarSystemButtons(
+                titleBar = titleBar,
+                useWindowsButtons = useWindowsButtons,
                 onRequestClose = onRequestClose,
                 onRequestMinimize = onRequestMinimize,
-                onToggleMaximize = onRequestToggleMaximize,
+                onRequestToggleMaximize = onRequestToggleMaximize,
             )
         }
+    }
+}
+
+@Composable
+private fun RenderTitleBarSystemButtons(
+    titleBar: TitleBar,
+    useWindowsButtons: Boolean,
+    onRequestClose: () -> Unit,
+    onRequestMinimize: (() -> Unit)?,
+    onRequestToggleMaximize: (() -> Unit)?,
+) {
+    if (useWindowsButtons) {
+        WindowsSystemButtons(
+            onRequestClose = onRequestClose,
+            onRequestMinimize = onRequestMinimize,
+            onToggleMaximize = onRequestToggleMaximize,
+            buttons = listOf(
+                SystemButtonType.Minimize,
+                SystemButtonType.Maximize,
+                SystemButtonType.Close,
+            ),
+        )
+    } else {
+        titleBar.RenderSystemButtons(
+            onRequestClose = onRequestClose,
+            onRequestMinimize = onRequestMinimize,
+            onToggleMaximize = onRequestToggleMaximize,
+        )
     }
 }

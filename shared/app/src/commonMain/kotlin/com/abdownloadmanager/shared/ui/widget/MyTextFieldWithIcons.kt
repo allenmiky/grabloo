@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
@@ -53,7 +54,15 @@ fun MyTextFieldWithIcons(
         //to not conflict with text-field border
         .width(1.dp)
         .background(if (isFocused) myColors.onBackground / 10 else Color.Transparent)
-    Column(modifier) {
+    Column(
+        modifier
+            .shadow(
+                myColors.buttonElevation,
+                myShapes.defaultRounded,
+                ambientColor = myColors.shadowColor,
+                spotColor = myColors.shadowColor,
+            )
+    ) {
         MyTextField(
             text = text,
             onTextChange = onTextChange,

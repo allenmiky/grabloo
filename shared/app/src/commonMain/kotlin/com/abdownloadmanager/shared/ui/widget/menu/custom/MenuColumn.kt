@@ -12,6 +12,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.unit.dp
 import com.abdownloadmanager.shared.util.ui.myColors
 
@@ -19,10 +20,15 @@ import com.abdownloadmanager.shared.util.ui.myColors
 fun MenuColumn(
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val shape = LocalMenuBoxClip.current
+    val shape = if (myColors.isFlatTheme) RectangleShape else LocalMenuBoxClip.current
     Column(
         Modifier.Companion
-            .shadow(24.dp)
+            .shadow(
+                myColors.menuElevation,
+                shape,
+                ambientColor = myColors.shadowColor,
+                spotColor = myColors.shadowColor,
+            )
 //                .verticalScroll(rememberScrollState())
             .clip(shape)
             .width(IntrinsicSize.Max)

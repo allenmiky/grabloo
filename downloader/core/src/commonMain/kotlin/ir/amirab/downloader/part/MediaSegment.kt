@@ -1,5 +1,6 @@
 package ir.amirab.downloader.part
 
+import ir.amirab.downloader.downloaditem.hls.HlsSegmentEncryption
 import ir.amirab.downloader.utils.calcPercent
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.serialization.Serializable
@@ -14,6 +15,7 @@ data class MediaSegment(
     var length: Long? = null,
     @Transient
     override var current: Long = 0,
+    val encryption: HlsSegmentEncryption? = null,
 ) : DownloadPart {
 
     override fun howMuchProceed() = current

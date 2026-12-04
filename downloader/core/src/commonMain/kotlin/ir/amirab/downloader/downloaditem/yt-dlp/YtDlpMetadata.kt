@@ -47,10 +47,15 @@ data class YtDlpFormat(
     val httpHeaders: Map<String, String> = emptyMap(),
 ) {
     val hasVideo: Boolean
-        get() = !videoCodec.isNullOrBlank() && videoCodec != "none"
+        get() = (!videoCodec.isNullOrBlank() && videoCodec != "none") ||
+            (videoCodec == null && height > 0)
 
     val hasAudio: Boolean
-        get() = !audioCodec.isNullOrBlank() && audioCodec != "none"
+        get() = when {
+            audioCodec == "none" -> false
+            !audioCodec.isNullOrBlank() -> true
+            else -> videoCodec == "none" && height == 0 && !note.equals("storyboard", ignoreCase = true)
+        }
 
     val height: Int
         get() = explicitHeight?.takeIf { it > 0 }

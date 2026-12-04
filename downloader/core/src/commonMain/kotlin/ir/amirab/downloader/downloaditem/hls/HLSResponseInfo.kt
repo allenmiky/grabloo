@@ -1,6 +1,5 @@
 package ir.amirab.downloader.downloaditem.hls
 
-import io.lindstrom.m3u8.model.KeyMethod
 import io.lindstrom.m3u8.model.MediaPlaylist
 import io.lindstrom.m3u8.parser.MediaPlaylistParser
 import io.lindstrom.m3u8.parser.ParsingMode
@@ -15,7 +14,8 @@ import java.io.IOException
 
 data class HLSResponseInfo(
     val httpResponseInfo: HttpResponseInfo,
-    val hlsManifest: MediaPlaylist
+    val hlsManifest: MediaPlaylist,
+    val segmentEncryptions: List<HlsSegmentEncryption?> = emptyList(),
 ) : IResponseInfo {
     val name: String?
         get() = httpResponseInfo.fileName
@@ -57,10 +57,10 @@ data class HLSResponseInfo(
                 ?.let(HttpUrlUtils::extractNameFromLink)
                 ?.let(FileNameUtil::getExtensionOrNull)
                 ?.lowercase()
-            val hasInitMap = mediaSegments.firstOrNull()?.segmentMap()?.isPresent == true
-            val isSupportedSegment = firstSegmentExtension in SUPPORTED_SEGMENT_EXTENSIONS ||
-                (firstSegmentExtension == null && hasInitMap)
-            if (!isSupportedSegment) {
+            // Streaming CDNs commonly disguise raw MPEG-TS/fMP4 chunks under non-media extensions
+            // such as .woff2, .png, or .js (or no extension) to bypass asset filters; only reject
+            // nested playlist URLs inside segment entries.
+            if (firstSegmentExtension in UNSUPPORTED_NESTED_PLAYLIST_EXTENSIONS) {
                 throw UnsupportedOperationException(
                     "Unsupported HLS segment format '$firstSegmentExtension'"
                 )
@@ -73,14 +73,14 @@ data class HLSResponseInfo(
                     "Byte-range HLS segments are not supported yet"
                 )
             }
-            if (isMediaPlayListEncrypted(playlist)) {
-                throw UnsupportedOperationException(
-                    "Encrypted HLS playlists are not supported"
-                )
-            }
+            val segmentEncryptions = resolveEffectiveSegmentEncryptions(
+                playlist = playlist,
+                playlistUrl = connection.responseInfo.requestUrl,
+            )
             return HLSResponseInfo(
-                connection.responseInfo,
-                playlist,
+                httpResponseInfo = connection.responseInfo,
+                hlsManifest = playlist,
+                segmentEncryptions = segmentEncryptions,
             )
         }
 
@@ -89,8 +89,8 @@ data class HLSResponseInfo(
             return playlistParser.readPlaylist(data)
         }
 
-        private val SUPPORTED_SEGMENT_EXTENSIONS = setOf(
-            "ts", "m4s", "mp4", "m4a", "m4i", "cmfv", "cmfa", "aac", "mp3"
+        private val UNSUPPORTED_NESTED_PLAYLIST_EXTENSIONS = setOf(
+            "m3u8", "m3u", "mpd"
         )
 
         private val HALS_POSSIBLE_HEADERS = listOf(
@@ -129,14 +129,6 @@ data class HLSResponseInfo(
             }
             if (error != null) {
                 throw BadHLSResponseException(error)
-            }
-        }
-
-        private fun isMediaPlayListEncrypted(playlist: MediaPlaylist): Boolean {
-            return playlist.mediaSegments().any {
-                it.segmentKeys().any { key ->
-                    key.method() != KeyMethod.NONE
-                }
             }
         }
     }

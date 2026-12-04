@@ -33,6 +33,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.abdownloadmanager.desktop.pages.home.HomeComponent
+import com.abdownloadmanager.shared.util.ui.theme.myShapes
 import com.abdownloadmanager.desktop.pages.home.dropDownloadItemsHere
 import com.abdownloadmanager.resources.Res
 import com.abdownloadmanager.shared.pages.home.CategoryActions
@@ -168,14 +169,19 @@ fun SidebarItem(
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
 
+    val itemShape = myShapes.defaultRounded
+
     Box(
         modifier
             .fillMaxWidth()
             .padding(horizontal = 6.dp, vertical = 1.dp)
-            .clip(RoundedCornerShape(5.dp))
+            .clip(itemShape)
+            .let { base ->
+                if (myColors.isAnimeTheme && isSelected) base.border(1.dp, myColors.primary / 0.55f, itemShape) else base
+            }
             .background(
                 if (isSelected) myColors.selectedRow
-                else if (isHovered) myColors.onBackground / 0.05f
+                else if (isHovered) myColors.onBackground / 0.08f
                 else Color.Transparent
             )
             .hoverable(interactionSource)
@@ -223,6 +229,8 @@ private fun ReorderableListItemScope.CategorySidebarItem(
     val isHovered by interactionSource.collectIsHoveredAsState()
     val shouldShowDragIcon = isHovered && !isDraggingOnMe || isDragging
 
+    val itemShape = myShapes.defaultRounded
+
     Box(
         modifier
             .fillMaxWidth()
@@ -232,10 +240,13 @@ private fun ReorderableListItemScope.CategorySidebarItem(
                 onDragDone = { isDraggingOnMe = false },
                 onItemsDropped = onItemsDropped,
             )
-            .clip(RoundedCornerShape(5.dp))
+            .clip(itemShape)
+            .let { base ->
+                if (myColors.isAnimeTheme && isSelected) base.border(1.dp, myColors.primary / 0.55f, itemShape) else base
+            }
             .background(
                 if (isSelected) myColors.selectedRow
-                else if (isHovered) myColors.onBackground / 0.05f
+                else if (isHovered) myColors.onBackground / 0.08f
                 else Color.Transparent
             )
             .hoverable(interactionSource)

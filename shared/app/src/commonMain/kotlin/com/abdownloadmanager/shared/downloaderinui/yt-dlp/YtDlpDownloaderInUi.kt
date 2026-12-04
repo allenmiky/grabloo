@@ -91,6 +91,7 @@ class YtDlpDownloaderInUi(
             preferredConnectionCount = basicDownloadItem.preferredConnectionCount,
             speedLimit = basicDownloadItem.speedLimit,
             fileChecksum = basicDownloadItem.fileChecksum,
+            selectedFormatId = credentials.selectedFormatId,
         )
     }
 

@@ -12,6 +12,9 @@ import androidx.compose.animation.core.updateTransition
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 
 val LocalMyColors = compositionLocalOf<MyColors> { error("LocalMyColors not provided") }
 
@@ -62,46 +65,140 @@ data class MyColors(
     // secondary button gradient stops
     val secondaryButtonTop: Color = surface,
     val secondaryButtonBottom: Color = surface,
+    // base shadow color for elevated surfaces
+    val shadowColor: Color = Color.Black.copy(alpha = 0.15f),
 ) {
 
+    /**
+     * Flat themes are a deliberately minimal 2D look: solid fills only, no gradients, no shadows
+     * and no rounded corners. Components read these flags instead of hard coding decoration.
+     */
+    val isFlatTheme: Boolean get() = id == "flat_day" || id == "flat_dark" || id == "kuro_akane"
+
+    /**
+     * Anime HUD theme uses chamfered button silhouettes, hairline panel borders, and subtle
+     * crimson focus/hover accents without altering flat-theme semantics.
+     */
+    val isAnimeTheme: Boolean get() = id == "kuro_akane"
+
+    /**
+     * Aero theme uses 3D glassy Windows 7 style with rounded corners, gradients, shadows,
+     * glass transparency and strong highlights.
+     */
+    val isAeroTheme: Boolean get() = id == "aero_aqua"
+
+    /** Soft macOS inspired surfaces, controls and elevation. */
+    val isGrabboMacTheme: Boolean get() = id == "grabbo_mac_dark"
+
+    /** Shadow elevation used by buttons - Aero themes get extra elevation for 3D effect. */
+    val buttonElevation: Dp get() = when {
+        isFlatTheme -> 0.dp
+        isAeroTheme -> 6.dp
+        isGrabboMacTheme -> 3.dp
+        else -> 4.dp
+    }
+
+    /** Shadow elevation used by menus, tooltips and notifications - Aero gets deeper shadows. */
+    val menuElevation: Dp get() = when {
+        isFlatTheme -> 0.dp
+        isAeroTheme -> 24.dp
+        isGrabboMacTheme -> 18.dp
+        else -> 16.dp
+    }
+
+    /** Glass overlay color for Aero theme - translucent glass effect. */
+    val glassOverlayColor: Color get() = if (isAeroTheme) Color(0xFF42A5F5).copy(alpha = 0.18f) else Color.Transparent
+
+    /** Glass highlight color for Aero theme - bright glass reflection. */
+    val glassHighlightColor: Color get() = if (isAeroTheme) Color(0xFFFFFFFF).copy(alpha = 0.45f) else Color.Transparent
+
+    /** Glass border color for Aero theme - subtle glass edge. */
+    val glassBorderColor: Color get() = if (isAeroTheme) Color(0xFF81D4FA) else Color.Transparent
+
+    /** Glass panel inner shadow color for Aero theme - depth effect. */
+    val glassInnerShadow: Color get() = if (isAeroTheme) Color(0x000000).copy(alpha = 0.10f) else Color.Transparent
+
+    /** Aero button highlight overlay - bright top highlight. */
+    val aeroButtonHighlight: Color get() = if (isAeroTheme) Color(0xFFFFFFFF).copy(alpha = 0.35f) else Color.Transparent
+
+    /** Aero button bottom shadow - depth at bottom edge. */
+    val aeroButtonBottomShadow: Color get() = if (isAeroTheme) Color(0x000000).copy(alpha = 0.20f) else Color.Transparent
+
     val primaryButtonGradient: Brush by lazy {
-        Brush.verticalGradient(listOf(primaryVariant, primary))
+        if (isFlatTheme) {
+            SolidColor(primary)
+        } else if (isAeroTheme) {
+            Brush.linearGradient(listOf(
+                Color(0xFFFFFFFF).copy(alpha = 0.45f),
+                primaryVariant,
+                primary,
+                Color(0x000000).copy(alpha = 0.12f)
+            ))
+        } else {
+            Brush.verticalGradient(listOf(primaryVariant, primary))
+        }
     }
 
     val secondaryButtonGradient: Brush by lazy {
-        Brush.verticalGradient(listOf(secondaryButtonTop, secondaryButtonBottom))
+        if (isFlatTheme) {
+            SolidColor(secondaryButtonTop)
+        } else if (isAeroTheme) {
+            Brush.linearGradient(listOf(
+                Color(0xFFFFFFFF).copy(alpha = 0.35f),
+                secondaryVariant,
+                secondary,
+                Color(0x000000).copy(alpha = 0.10f)
+            ))
+        } else {
+            Brush.verticalGradient(listOf(secondaryButtonTop, secondaryButtonBottom))
+        }
     }
 
-    val warningGradient: Brush by lazy {
-        Brush.linearGradient(
-            listOf(warning, warning.darker())
-        )
-    }
-    val errorGradient: Brush by lazy {
-        Brush.linearGradient(
-            listOf(error, error.darker())
-        )
-    }
-    val successGradient: Brush by lazy {
-        Brush.linearGradient(
-            listOf(success, success.darker())
-        )
-    }
-    val infoGradient: Brush by lazy {
-        Brush.linearGradient(
-            listOf(info, info.darker())
-        )
+    private fun statusGradient(color: Color): Brush =
+        if (isFlatTheme) SolidColor(color) else Brush.linearGradient(listOf(color, color.darker()))
+
+    val warningGradient: Brush by lazy { statusGradient(warning) }
+    val errorGradient: Brush by lazy { statusGradient(error) }
+    val successGradient: Brush by lazy { statusGradient(success) }
+    val infoGradient: Brush by lazy { statusGradient(info) }
+
+    /** Solid toolbar for flat themes, glass gradient for Aero themes. */
+    val titleBarBackground: Brush by lazy {
+        if (isFlatTheme) {
+            SolidColor(toolbar)
+        } else if (isAeroTheme) {
+            Brush.verticalGradient(listOf(
+                Color(0xFFFFFFFF).copy(alpha = 0.50f),
+                toolbar,
+                background,
+                Color(0x000000).copy(alpha = 0.10f)
+            ))
+        } else {
+            Brush.verticalGradient(listOf(toolbar, background))
+        }
     }
 
     val menuGradientBackground = surface
     val menuBorderColor = onSurface / 0.1f
     val onMenuColor = onSurface
 
-    val primaryGradientColors = listOf(primary, secondary)
+    val primaryGradientColors: List<Color>
+        get() = if (isFlatTheme) listOf(primary, primary) else listOf(primary, secondary)
     val primaryGradient by lazy {
-        Brush.linearGradient(primaryGradientColors)
+        if (isFlatTheme) {
+            SolidColor(primary)
+        } else if (isAeroTheme) {
+            Brush.linearGradient(listOf(
+                Color(0xFFFFFFFF).copy(alpha = 0.40f),
+                primaryVariant,
+                primary,
+                Color(0x000000).copy(alpha = 0.10f)
+            ))
+        } else {
+            Brush.linearGradient(primaryGradientColors)
+        }
     }
-    val onPrimaryGradient = Color.White
+    val onPrimaryGradient = if (isFlatTheme) onPrimary else if (isAeroTheme) Color(0xFF1565C0) else Color.White
 
     fun selectionGradient(
         startAlpha: Float = 1f, endAlpha: Float = 0f,
@@ -173,6 +270,7 @@ private object AnimateMyColors {
         val alternateRow by animated(toBeAnimated.alternateRow, spec)
         val secondaryButtonTop by animated(toBeAnimated.secondaryButtonTop, spec)
         val secondaryButtonBottom by animated(toBeAnimated.secondaryButtonBottom, spec)
+        val shadowColor by animated(toBeAnimated.shadowColor, spec)
 
         val isLight = toBeAnimated.isLight
 
@@ -210,6 +308,7 @@ private object AnimateMyColors {
             alternateRow = alternateRow,
             secondaryButtonTop = secondaryButtonTop,
             secondaryButtonBottom = secondaryButtonBottom,
+            shadowColor = shadowColor,
         )
     }
 
@@ -257,6 +356,7 @@ private object AnimateMyColorsWithSingleTransition {
 
         val info by transition.animateColor(spec, "info") { it.info }
         val onInfo by transition.animateColor(spec, "onInfo") { it.onInfo }
+        val shadowColor by transition.animateColor(spec, "shadowColor") { it.shadowColor }
 
         return MyColors(
             primary = primary,
@@ -280,6 +380,7 @@ private object AnimateMyColorsWithSingleTransition {
             isLight = toBeAnimated.isLight,
             name = toBeAnimated.name,
             id = toBeAnimated.id,
+            shadowColor = shadowColor,
         )
     }
 }

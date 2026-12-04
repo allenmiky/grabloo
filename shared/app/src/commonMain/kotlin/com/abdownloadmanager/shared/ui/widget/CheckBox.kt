@@ -34,6 +34,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.state.ToggleableState
@@ -54,7 +55,7 @@ fun CheckBox(
     size: Dp = 18.dp,
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     uncheckedAlpha: Float = 0.25f,
-    shape: Shape = RoundedCornerShape(25)
+    shape: Shape = if (myColors.isFlatTheme) RectangleShape else RoundedCornerShape(25)
 ) {
     val isFocused by interactionSource.collectIsFocusedAsState()
     Box(

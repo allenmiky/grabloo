@@ -33,6 +33,7 @@ import com.abdownloadmanager.resources.Res
 import com.abdownloadmanager.shared.pages.home.queue.QueueActions
 import com.abdownloadmanager.shared.ui.widget.DelayedTooltipPopup
 import com.abdownloadmanager.shared.ui.widget.Text
+import com.abdownloadmanager.shared.util.ui.theme.myShapes
 import com.abdownloadmanager.shared.ui.widget.menu.custom.ShowOptionsInPopup
 import com.abdownloadmanager.shared.util.div
 import com.abdownloadmanager.shared.util.ui.icon.MyIcons
@@ -114,6 +115,8 @@ private fun QueueSidebarItem(
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
 
+    val itemShape = myShapes.defaultRounded
+
     Box(
         modifier
             .fillMaxWidth()
@@ -123,10 +126,13 @@ private fun QueueSidebarItem(
                 onDragDone = { isDraggingOnMe = false },
                 onItemsDropped = onItemsDroppedInQueue,
             )
-            .clip(RoundedCornerShape(5.dp))
+            .clip(itemShape)
+            .let { base ->
+                if (myColors.isAnimeTheme && isSelected) base.border(1.dp, myColors.primary / 0.55f, itemShape) else base
+            }
             .background(
                 if (isSelected) myColors.selectedRow
-                else if (isHovered) myColors.onBackground / 0.05f
+                else if (isHovered) myColors.onBackground / 0.08f
                 else Color.Transparent
             )
             .hoverable(interactionSource)

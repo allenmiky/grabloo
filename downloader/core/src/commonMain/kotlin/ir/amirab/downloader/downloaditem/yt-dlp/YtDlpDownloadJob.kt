@@ -305,7 +305,7 @@ class YtDlpDownloadJob(
         }
     }
 
-    private suspend fun getVideoInfo(forceRefresh: Boolean = false): YtDlpVideoInfo? {
+    private suspend fun getVideoInfo(forceRefresh: Boolean = false): YtDlpVideoInfo {
         val cached = cachedVideoInfo
         val now = System.currentTimeMillis()
         // YouTube CDN URLs expire after ~6 hours. Reuse cached info within 3 hours
@@ -333,30 +333,26 @@ class YtDlpDownloadJob(
             }
         }
         val fresh = try {
-            runCatching {
-                YtDlpCli.fetchVideoInfo(
-                    binaryPath = Binaries.getYtDlpPath(binDir),
-                    link = downloadItem.link,
-                    formatSelector = downloadItem.selectedFormatId,
-                    ytCookies = downloadItem.ytCookies,
-                    headers = downloadItem.headers.withUserAgent(downloadItem.userAgent),
-                    proxy = browserProxyUrl,
-                )
-            }.getOrNull()
+            YtDlpCli.fetchVideoInfo(
+                binaryPath = Binaries.getYtDlpPath(binDir),
+                link = downloadItem.link,
+                formatSelector = downloadItem.selectedFormatId,
+                ytCookies = downloadItem.ytCookies,
+                headers = downloadItem.headers.withUserAgent(downloadItem.userAgent),
+                proxy = browserProxyUrl,
+            )
         } finally {
             progressTicker.cancel()
             _extractingProgress.value = 100
         }
-        if (fresh != null) {
-            cachedVideoInfo = fresh
-            cachedVideoInfoTime = now
-        }
+        cachedVideoInfo = fresh
+        cachedVideoInfoTime = now
         return fresh
     }
 
     private suspend fun tryDirectStreamDownload(requestedOutput: File): Boolean {
         if (httpClient == null) return false
-        val info = getVideoInfo(forceRefresh = false) ?: return false
+        val info = getVideoInfo(forceRefresh = false)
 
         if (info.isLive || !info.hasDirectMediaStreams) {
             return false

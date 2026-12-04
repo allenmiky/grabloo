@@ -22,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -52,7 +53,7 @@ fun MyTextField(
         ?: LocalContentColor.current,
     focusedBorderColor: Color = Color.Unspecified,
     borderColor: Color = Color.Unspecified,
-    shape: Shape = androidx.compose.foundation.shape.RoundedCornerShape(5.dp),
+    shape: Shape = myShapes.defaultRounded,
     textPadding: PaddingValues = PaddingValues(horizontal = 7.dp, vertical = 3.dp),
     interactionSource: MutableInteractionSource = remember { MutableInteractionSource() },
     fontSize: TextUnit = TextUnit.Unspecified,
@@ -80,6 +81,12 @@ fun MyTextField(
             .ifThen(!enabled) {
                 alpha(0.5f)
             }
+            .shadow(
+                myColors.buttonElevation,
+                shape,
+                ambientColor = myColors.shadowColor,
+                spotColor = myColors.shadowColor,
+            )
             .clip(shape)
             .heightIn(min = 24.dp)
             .height(IntrinsicSize.Max)

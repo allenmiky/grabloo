@@ -3,12 +3,18 @@ package com.abdownloadmanager.shared.downloaderinui.yt_dlp
 import ir.amirab.downloader.connection.Connection
 import ir.amirab.downloader.connection.response.HttpResponseInfo
 import ir.amirab.downloader.downloaditem.hls.HLSResponseInfo
+import ir.amirab.downloader.downloaditem.yt_dlp.YtDlpCli
 import ir.amirab.downloader.downloaditem.yt_dlp.YtDlpFormat
 import ir.amirab.downloader.downloaditem.yt_dlp.YtDlpVideoInfo
 import ir.amirab.downloader.exception.TooManyErrorException
+import kotlinx.coroutines.runBlocking
 import okio.Buffer
+import java.io.File
+import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
@@ -133,6 +139,53 @@ class DirectStreamExtractionTest {
     }
 
     @Test
+    fun testDisguisedSegmentExtensionsAreAcceptedAndNestedPlaylistsRejected() {
+        val disguisedM3u8 = """
+            #EXTM3U
+            #EXT-X-TARGETDURATION:6
+            #EXT-X-VERSION:3
+            #EXTINF:6.0,
+            seg-001.woff2?token=abc
+            #EXTINF:6.0,
+            seg-002.png
+        """.trimIndent()
+        val disguisedInfo = HLSResponseInfo.fromConnection(
+            Connection(
+                source = Buffer().writeUtf8(disguisedM3u8),
+                contentLength = disguisedM3u8.length.toLong(),
+                responseInfo = HttpResponseInfo(
+                    statusCode = 200,
+                    message = "OK",
+                    requestUrl = "https://cdn.example.com/files/720p/720p.m3u8",
+                    responseHeaders = mapOf("content-type" to "application/vnd.apple.mpegurl"),
+                ),
+            )
+        )
+        assertEquals(2, disguisedInfo.hlsManifest.mediaSegments().size)
+
+        val nestedM3u8 = """
+            #EXTM3U
+            #EXT-X-TARGETDURATION:6
+            #EXTINF:6.0,
+            sub.m3u8
+        """.trimIndent()
+        assertFailsWith<UnsupportedOperationException> {
+            HLSResponseInfo.fromConnection(
+                Connection(
+                    source = Buffer().writeUtf8(nestedM3u8),
+                    contentLength = nestedM3u8.length.toLong(),
+                    responseInfo = HttpResponseInfo(
+                        statusCode = 200,
+                        message = "OK",
+                        requestUrl = "https://cdn.example.com/master.m3u8",
+                        responseHeaders = mapOf("content-type" to "application/vnd.apple.mpegurl"),
+                    ),
+                )
+            )
+        }
+    }
+
+    @Test
     fun testHlsAudioFormatWithNullCodecIsResolvedAsAudioStream() {
         val video = YtDlpFormat(
             formatId = "8192",
@@ -168,7 +221,58 @@ class DirectStreamExtractionTest {
         )
         assertEquals("8192", info.videoStream?.formatId)
         assertEquals("audio0-default", info.audioStream?.formatId)
+        assertTrue(audio.hasAudio)
+        assertFalse(audio.hasVideo)
         assertTrue(info.hasDirectMediaStreams)
+    }
+
+    @Test
+    fun testHlsMasterWithoutCodecsPairsVideoRootFormatWithDefaultAudioTrack() = runBlocking {
+        val tempDir = Files.createTempDirectory("ytdlp_hls_audio_pair_test").toFile()
+        try {
+            val mockBin = File(tempDir, "mock-yt-dlp.sh").apply {
+                writeText(
+                    """
+                    #!/usr/bin/env bash
+                    cat <<'EOF'
+                    {
+                      "title": "Sample Show",
+                      "duration": 1800,
+                      "is_live": false,
+                      "format_id": "1000",
+                      "ext": "mp4",
+                      "resolution": "1920x1080",
+                      "width": 1920,
+                      "height": 1080,
+                      "vcodec": null,
+                      "acodec": null,
+                      "audio_ext": "none",
+                      "protocol": "m3u8_native",
+                      "url": "https://cdn.example.com/1080p.m3u8",
+                      "formats": [
+                        {"format_id":"aac-French","ext":"mp4","vcodec":"none","acodec":null,"video_ext":"none","audio_ext":"mp4","protocol":"m3u8_native","url":"https://cdn.example.com/a/0.m3u8"},
+                        {"format_id":"aac-English","ext":"mp4","vcodec":"none","acodec":null,"video_ext":"none","audio_ext":"mp4","protocol":"m3u8_native","url":"https://cdn.example.com/a/1.m3u8"},
+                        {"format_id":"600","ext":"mp4","resolution":"1280x720","width":1280,"height":720,"vcodec":null,"acodec":null,"audio_ext":"none","protocol":"m3u8_native","url":"https://cdn.example.com/720p.m3u8"},
+                        {"format_id":"1000","ext":"mp4","resolution":"1920x1080","width":1920,"height":1080,"vcodec":null,"acodec":null,"audio_ext":"none","protocol":"m3u8_native","url":"https://cdn.example.com/1080p.m3u8"}
+                      ],
+                      "requested_formats": []
+                    }
+                    EOF
+                    """.trimIndent()
+                )
+                setExecutable(true)
+            }
+            val info = YtDlpCli.fetchVideoInfo(
+                binaryPath = mockBin.absolutePath,
+                link = "https://net52.cc/hls/81993531.m3u8",
+            )
+            assertEquals("1000", info.videoStream?.formatId)
+            assertEquals("aac-English", info.audioStream?.formatId)
+            assertEquals("https://cdn.example.com/a/1.m3u8", info.audioStream?.url)
+            assertTrue(info.hasDirectMediaStreams)
+        } finally {
+            tempDir.deleteRecursively()
+        }
     }
 
     @Test

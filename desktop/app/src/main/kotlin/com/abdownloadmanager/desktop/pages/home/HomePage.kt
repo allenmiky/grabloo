@@ -23,6 +23,12 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.text.font.FontWeight
@@ -31,6 +37,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.abdownloadmanager.shared.ui.theme.DefaultThemes
 import com.abdownloadmanager.desktop.actions.gotoSettingsAction
 import com.abdownloadmanager.desktop.actions.openQueuesAction
 import com.abdownloadmanager.desktop.actions.openSchedulerAction
@@ -69,6 +76,7 @@ import com.abdownloadmanager.shared.util.ui.WithContentColor
 import com.abdownloadmanager.shared.util.ui.WithTitleBarDirection
 import com.abdownloadmanager.shared.util.ui.icon.MyIcons
 import com.abdownloadmanager.shared.util.ui.myColors
+import com.abdownloadmanager.shared.util.ui.theme.myShapes
 import com.abdownloadmanager.shared.util.ui.theme.myTextSizes
 import com.abdownloadmanager.shared.util.ui.widget.MyIcon
 import ir.amirab.downloader.downloaditem.DownloadJobStatus
@@ -327,11 +335,17 @@ fun HomePage(component: HomeComponent) {
                 }
                 Column(Modifier.weight(1f)) {
                     var lastSelected by remember { mutableStateOf(null as Long?) }
-                    DownloadList(
-                        modifier = Modifier
+                    Box(
+                        Modifier
                             .fillMaxWidth()
-                            .weight(1f),
-                        downloadList = listState,
+                            .weight(1f)
+                    ) {
+                        if (myColors.id == DefaultThemes.kuroAkane.id) {
+                            KuroAkaneBackdrop(Modifier.matchParentSize())
+                        }
+                        DownloadList(
+                            modifier = Modifier.fillMaxSize(),
+                            downloadList = listState,
                         downloadOptions = component.downloadOptions.collectAsState().value,
                         onRequestCloseOption = {
                             component.onRequestCloseDownloadItemOption()
@@ -356,7 +370,8 @@ fun HomePage(component: HomeComponent) {
                         categoryManager = component.categoryManager,
                         lazyListState = lazyListState,
                         failedDownloadReasons = component.failedDownloads.collectAsState().value,
-                    )
+                        )
+                    }
                     Spacer(
                         Modifier
                             .fillMaxWidth()
@@ -412,7 +427,7 @@ private fun ShowDeletePrompts(
     onConfirm: () -> Unit,
     onCancel: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(5.dp)
+    val shape = myShapes.defaultRounded
     Dialog(onDismissRequest = onCancel) {
         Column(
             Modifier
@@ -505,7 +520,7 @@ private fun ShowConfirmPrompt(
     onConfirm: () -> Unit,
     onCancel: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(5.dp)
+    val shape = myShapes.defaultRounded
     Dialog(onDismissRequest = onCancel) {
         Column(
             Modifier
@@ -562,7 +577,7 @@ private fun ShowDeleteCategoryPrompt(
     onConfirm: () -> Unit,
     onCancel: () -> Unit,
 ) {
-    val shape = RoundedCornerShape(5.dp)
+    val shape = myShapes.defaultRounded
     Dialog(onDismissRequest = onCancel) {
         Column(
             Modifier
@@ -634,7 +649,7 @@ fun DragWidget(
     modifier: Modifier,
     linkCount: Int?,
 ) {
-    val shape = RoundedCornerShape(12.dp)
+    val shape = myShapes.defaultRounded
     val background = myColors.onBackground / 10
     Column(
         modifier
@@ -740,11 +755,15 @@ private fun PrimaryToolbarButton(
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
+    val buttonShape = myShapes.defaultRounded
     Tooltip(title.asStringSource()) {
         Row(
             Modifier
                 .height(26.dp)
-                .clip(RoundedCornerShape(5.dp))
+                .clip(buttonShape)
+                .let { base ->
+                    if (myColors.isAnimeTheme) base.border(1.dp, myColors.primaryVariant, buttonShape) else base
+                }
                 .background(if (isHovered) myColors.primaryVariant else myColors.primary)
                 .clickable(
                     interactionSource = interactionSource,
@@ -763,7 +782,7 @@ private fun PrimaryToolbarButton(
                     maxLines = 1,
                     fontSize = 11.5.sp,
                     color = myColors.onPrimary,
-                    fontWeight = FontWeight.Medium,
+                    fontWeight = if (myColors.isAnimeTheme) FontWeight.SemiBold else FontWeight.Medium,
                     textAlign = TextAlign.Center,
                 )
             }
@@ -779,16 +798,31 @@ private fun ToolbarAction(action: AnAction, customTitle: String? = null) {
     val displayTitle = customTitle ?: title.rememberString()
     val interactionSource = remember { MutableInteractionSource() }
     val isHovered by interactionSource.collectIsHoveredAsState()
+    val buttonShape = myShapes.defaultRounded
     Tooltip(displayTitle.asStringSource()) {
         Row(
             Modifier
                 .height(26.dp)
-                .clip(RoundedCornerShape(5.dp))
-                .background(
-                    if (isHovered && enabled) {
-                        myColors.onBackground / 0.094f
+                .clip(buttonShape)
+                .let { base ->
+                    if (myColors.isAnimeTheme) {
+                        val borderTint = if (isHovered && enabled) {
+                            myColors.primary / 0.7f
+                        } else {
+                            myColors.divider
+                        }
+                        base.border(1.dp, borderTint, buttonShape)
                     } else {
-                        if (myColors.isLight) myColors.onBackground / 0.04f else myColors.contrast / 0.2f
+                        base
+                    }
+                }
+                .background(
+                    when {
+                        myColors.isAnimeTheme && isHovered && enabled -> myColors.control
+                        myColors.isAnimeTheme -> myColors.surface
+                        isHovered && enabled -> myColors.onBackground / 0.094f
+                        myColors.isLight -> myColors.onBackground / 0.04f
+                        else -> myColors.contrast / 0.2f
                     }
                 )
                 .clickable(
@@ -969,7 +1003,7 @@ private fun ConnectionSegments(
     ) {
         repeat(8) { i ->
             val percent = if (completed) 100 else segments.getOrNull(i) ?: 0
-            val shape = RoundedCornerShape(3.dp)
+            val shape = myShapes.defaultRounded
             Box(
                 Modifier
                     .weight(1f)
@@ -1097,6 +1131,176 @@ fun HomeSearch(
                     ).value
                 )
         )
+    }
+}
+
+@Composable
+private fun KuroAkaneBackdrop(modifier: Modifier = Modifier) {
+    val accent = myColors.primary
+    val surfaceInk = myColors.surface
+    val highlight = myColors.onBackground
+    Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        if (w <= 0f || h <= 0f) return@Canvas
+
+        // Subtle halftone grid on the bottom-right anime zone.
+        val step = 22.dp.toPx()
+        val startX = (w * 0.45f).coerceAtLeast(0f)
+        val startY = (h * 0.35f).coerceAtLeast(0f)
+        var x = startX
+        while (x < w) {
+            var y = startY
+            while (y < h) {
+                val fx = (x - startX) / (w - startX).coerceAtLeast(1f)
+                val fy = (y - startY) / (h - startY).coerceAtLeast(1f)
+                val fade = (fx * fy).coerceIn(0f, 1f)
+                if (fade > 0.08f) {
+                    drawCircle(
+                        color = accent.copy(alpha = 0.06f * fade),
+                        radius = 1.2.dp.toPx(),
+                        center = Offset(x, y),
+                    )
+                }
+                y += step
+            }
+            x += step
+        }
+
+        // Geometric HUD orbital rings in bottom-right corner.
+        val scale = (minOf(w, h) / 480f).coerceIn(0.65f, 1.35f)
+        val cx = w - 130f * scale
+        val cy = h - 115f * scale
+
+        drawCircle(
+            color = accent.copy(alpha = 0.13f),
+            radius = 128f * scale,
+            center = Offset(cx, cy),
+            style = Stroke(
+                width = 1.4.dp.toPx(),
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(14f * scale, 8f * scale)),
+            ),
+        )
+        drawCircle(
+            color = highlight.copy(alpha = 0.05f),
+            radius = 98f * scale,
+            center = Offset(cx, cy),
+            style = Stroke(width = 1.dp.toPx()),
+        )
+
+        // Minimal anime silhouette & collar/visor accents scaled around (cx, cy).
+        fun px(dx: Float, dy: Float) = Offset(cx + dx * scale, cy + dy * scale)
+
+        val silhouette = Path().apply {
+            moveTo(px(-14f, -110f).x, px(-14f, -110f).y)
+            cubicTo(
+                px(-54f, -110f).x, px(-54f, -110f).y,
+                px(-82f, -82f).x, px(-82f, -82f).y,
+                px(-88f, -42f).x, px(-88f, -42f).y,
+            )
+            cubicTo(
+                px(-93f, -10f).x, px(-93f, -10f).y,
+                px(-84f, 18f).x, px(-84f, 18f).y,
+                px(-96f, 48f).x, px(-96f, 48f).y,
+            )
+            cubicTo(
+                px(-104f, 72f).x, px(-104f, 72f).y,
+                px(-118f, 92f).x, px(-118f, 92f).y,
+                px(-124f, 108f).x, px(-124f, 108f).y,
+            )
+            cubicTo(
+                px(-98f, 102f).x, px(-98f, 102f).y,
+                px(-78f, 88f).x, px(-78f, 88f).y,
+                px(-66f, 72f).x, px(-66f, 72f).y,
+            )
+            lineTo(px(-78f, 160f).x, px(-78f, 160f).y)
+            lineTo(px(95f, 160f).x, px(95f, 160f).y)
+            lineTo(px(74f, 84f).x, px(74f, 84f).y)
+            cubicTo(
+                px(64f, 58f).x, px(64f, 58f).y,
+                px(50f, 38f).x, px(50f, 38f).y,
+                px(30f, 26f).x, px(30f, 26f).y,
+            )
+            cubicTo(
+                px(38f, 10f).x, px(38f, 10f).y,
+                px(42f, -8f).x, px(42f, -8f).y,
+                px(40f, -24f).x, px(40f, -24f).y,
+            )
+            cubicTo(
+                px(48f, -56f).x, px(48f, -56f).y,
+                px(28f, -104f).x, px(28f, -104f).y,
+                px(-14f, -110f).x, px(-14f, -110f).y,
+            )
+            close()
+        }
+        drawPath(silhouette, color = surfaceInk.copy(alpha = 0.72f))
+
+        // Visor gleam & high-collar line.
+        val collar = Path().apply {
+            val p1 = px(-48f, 26f)
+            val p2 = px(-14f, 74f)
+            val p3 = px(36f, 34f)
+            moveTo(p1.x, p1.y)
+            lineTo(p2.x, p2.y)
+            lineTo(p3.x, p3.y)
+        }
+        drawPath(
+            collar,
+            color = accent.copy(alpha = 0.28f),
+            style = Stroke(width = 1.6.dp.toPx(), join = StrokeJoin.Round),
+        )
+        val visor = Path().apply {
+            val v1 = px(-36f, -38f)
+            val v2 = px(10f, -44f)
+            val v3 = px(18f, -36f)
+            val v4 = px(-28f, -30f)
+            moveTo(v1.x, v1.y)
+            lineTo(v2.x, v2.y)
+            lineTo(v3.x, v3.y)
+            lineTo(v4.x, v4.y)
+            close()
+        }
+        drawPath(visor, color = accent.copy(alpha = 0.34f))
+
+        val hairStrand = Path().apply {
+            moveTo(px(-82f, -60f).x, px(-82f, -60f).y)
+            cubicTo(
+                px(-104f, -32f).x, px(-104f, -32f).y,
+                px(-114f, 6f).x, px(-114f, 6f).y,
+                px(-108f, 44f).x, px(-108f, 44f).y,
+            )
+        }
+        drawPath(
+            hairStrand,
+            color = accent.copy(alpha = 0.22f),
+            style = Stroke(width = 1.4.dp.toPx(), cap = StrokeCap.Round),
+        )
+
+        // Drifting minimal sakura petals.
+        val petals = listOf(
+            Offset(-152f, -72f),
+            Offset(76f, -96f),
+            Offset(-168f, 26f),
+            Offset(92f, 42f),
+        )
+        for (p in petals) {
+            val petalCenter = px(p.x, p.y)
+            val petal = Path().apply {
+                moveTo(petalCenter.x, petalCenter.y)
+                cubicTo(
+                    petalCenter.x + 8f * scale, petalCenter.y - 7f * scale,
+                    petalCenter.x + 17f * scale, petalCenter.y - 3f * scale,
+                    petalCenter.x + 18f * scale, petalCenter.y + 4f * scale,
+                )
+                cubicTo(
+                    petalCenter.x + 11f * scale, petalCenter.y + 10f * scale,
+                    petalCenter.x + 3f * scale, petalCenter.y + 7f * scale,
+                    petalCenter.x, petalCenter.y,
+                )
+                close()
+            }
+            drawPath(petal, color = accent.copy(alpha = 0.28f))
+        }
     }
 }
 

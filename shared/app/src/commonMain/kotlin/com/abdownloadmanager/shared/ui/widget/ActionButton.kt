@@ -13,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
@@ -27,6 +28,7 @@ import com.abdownloadmanager.shared.util.ui.myColors
 import androidx.compose.foundation.interaction.collectIsHoveredAsState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.text.style.TextAlign
+import com.abdownloadmanager.shared.util.ui.theme.myShapes
 import com.abdownloadmanager.shared.util.ui.theme.myTextSizes
 import ir.amirab.util.ifThen
 
@@ -52,7 +54,7 @@ fun ActionButton(
 ) {
     val isFocused by interactionSource.collectIsFocusedAsState()
     val isHovered by interactionSource.collectIsHoveredAsState()
-    val shape = RoundedCornerShape(5.dp)
+    val shape = myShapes.defaultRounded
     val mColors = myColors
 
     fun brushOr(brush: Brush, default: Brush): Brush {
@@ -60,18 +62,36 @@ fun ActionButton(
     }
 
     val normalBg = mColors.secondaryButtonGradient
-    val hoverBg = Brush.verticalGradient(
-        listOf(
-            mColors.secondaryButtonTop.brighten(),
-            mColors.secondaryButtonBottom.brighten(),
+    val hoverBg = if (mColors.isFlatTheme) {
+        SolidColor(mColors.primary.brighten())
+    } else {
+        Brush.verticalGradient(
+            listOf(
+                mColors.secondaryButtonTop.brighten(),
+                mColors.secondaryButtonBottom.brighten(),
+            )
         )
-    )
+    }
     val currentBg = when {
         !enabled -> brushOr(disabledBackgroundColor, brushOr(backgroundColor, normalBg))
         isHovered -> brushOr(hoverBackgroundColor, hoverBg)
         else -> brushOr(backgroundColor, normalBg)
     }
-    val currentBorder = brushOr(borderColor, SolidColor(if (mColors.isLight) mColors.divider else mColors.contrast / 0.4f))
+    val defaultIdleBorderColor = when {
+        mColors.isAnimeTheme -> mColors.divider
+        mColors.isGrabboMacTheme -> mColors.divider
+        mColors.isLight -> mColors.divider
+        else -> mColors.contrast / 0.4f
+    }
+    val defaultHoverBorderColor = if (mColors.isAnimeTheme || mColors.isGrabboMacTheme) {
+        mColors.primary / 0.7f
+    } else {
+        defaultIdleBorderColor
+    }
+    val currentBorder = brushOr(
+        borderColor,
+        SolidColor(if (isHovered && enabled) defaultHoverBorderColor else defaultIdleBorderColor),
+    )
     val currentFocusedBorder = brushOr(focusedBorderColor, SolidColor(mColors.focusedBorderColor))
     val currentDisabledBorder = brushOr(disabledBorderColor, currentBorder)
     val currentContentColor = if (contentColor.isSpecified) contentColor else mColors.onBackground
@@ -79,6 +99,12 @@ fun ActionButton(
     Row(
         modifier
             .defaultMinSize(minWidth = 56.dp, minHeight = 26.dp)
+            .shadow(
+                mColors.buttonElevation,
+                shape,
+                ambientColor = mColors.shadowColor,
+                spotColor = mColors.shadowColor,
+            )
             .clip(shape)
             .ifThen(isFocused) {
                 border(2.dp, currentFocusRingColor, shape)

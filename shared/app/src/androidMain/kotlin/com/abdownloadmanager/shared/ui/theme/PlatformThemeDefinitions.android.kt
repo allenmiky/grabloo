@@ -1,5 +1,6 @@
 package com.abdownloadmanager.shared.ui.theme
 
+import androidx.compose.foundation.shape.CutCornerShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -61,14 +62,31 @@ private val androidShapes = MyShapes(
     defaultRounded = RoundedCornerShape(12.dp),
 )
 
+private val androidFlatShapes = MyShapes(
+    defaultRounded = RoundedCornerShape(0.dp),
+)
+
+private val androidGrabboMacShapes = MyShapes(
+    defaultRounded = RoundedCornerShape(10.dp),
+)
+
+private val androidAnimeShapes = MyShapes(
+    defaultRounded = CutCornerShape(topStart = 4.dp, topEnd = 4.dp, bottomStart = 4.dp, bottomEnd = 10.dp),
+)
+
 @Composable
 actual fun myPlatformTextSizes(): TextSizes {
     return androidTextSizes
 }
 
 @Composable
-actual fun myPlatformShapes(): MyShapes {
-    return androidShapes
+actual fun myPlatformShapes(themeId: String): MyShapes {
+    return when (themeId) {
+        "flat_day", "flat_dark" -> androidFlatShapes
+        "kuro_akane" -> androidAnimeShapes
+        "grabbo_mac_dark" -> androidGrabboMacShapes
+        else -> androidShapes
+    }
 }
 private val androidSpacings = MySpacings(
     thumbSize = 48.dp,

@@ -76,7 +76,12 @@ fun TooltipPopup(
             Modifier
                 .padding(vertical = 4.dp)
                 .widthIn(max = 240.dp)
-                .shadow(4.dp, shape)
+                .shadow(
+                    myColors.menuElevation,
+                    shape,
+                    ambientColor = myColors.shadowColor,
+                    spotColor = myColors.shadowColor,
+                )
                 .clip(shape)
                 .border(1.dp, myColors.onSurface / 0.1f, shape)
                 .background(myColors.surface)

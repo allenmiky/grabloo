@@ -21,6 +21,7 @@ class HLSPartDownloader(
     private val client: HttpDownloaderClient,
     private val speedLimiters: List<SpeedLimiter>,
     private val downloadCredentials: IHttpBasedDownloadCredentials? = null,
+    private val keyProvider: HlsAesKeyProvider? = null,
 ) : PartDownloader<
         MediaSegment
         >(
@@ -60,15 +61,40 @@ class HLSPartDownloader(
             connect.close()
             throw CancellationException()
         }
-        part.length = connect.responseInfo.contentLength
-        return connect.let {
-            it.copy(
-                source = speedLimiters.fold(it.source) { acc, thr ->
-                    thr.source(acc)
-                }
-            )
+        val encryption = part.encryption
+        val rateLimitedSource = speedLimiters.fold(connect.source) { acc, thr ->
+            thr.source(acc)
         }
-
+        val finalSource = if (encryption != null) {
+            val provider = keyProvider ?: HlsAesKeyProvider(
+                client = client,
+                getBaseUrl = { baseURL },
+                getCredentials = { downloadCredentials },
+            )
+            val keyBytes = try {
+                provider.getKey(encryption.keyUri)
+            } catch (e: Throwable) {
+                connect.close()
+                throw e
+            }
+            if (stop || !currentCoroutineContext().isActive) {
+                connect.close()
+                throw CancellationException()
+            }
+            val ivBytes = resolveSegmentIvBytes(
+                ivHex = encryption.ivHex,
+                segmentIndex = part.segmentIndex,
+            )
+            createAes128DecryptingSource(
+                upstream = rateLimitedSource,
+                keyBytes = keyBytes,
+                ivBytes = ivBytes,
+            )
+        } else {
+            rateLimitedSource
+        }
+        part.length = connect.responseInfo.contentLength
+        return connect.copy(source = finalSource)
     }
 
     override fun onCanceled(e: Throwable) {

@@ -16,6 +16,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.unit.dp
 
 @Composable
@@ -46,7 +47,7 @@ fun MenuBar(
             Box {
                 Box(
                     Modifier
-                        .clip(RoundedCornerShape(5.dp))
+                        .clip(if (myColors.isFlatTheme) RectangleShape else RoundedCornerShape(5.dp))
                         .hoverable(interactionSource)
                         .clickable {
                             openedItem = if (isSelected) null else subMenu
@@ -65,7 +66,7 @@ fun MenuBar(
                         text = text,
                         maxLines = 1,
                         fontSize = myTextSizes.sm,
-                        color = if (isSelected) Color.White else myColors.onBackground,
+                        color = if (isSelected) myColors.selectedRowText else myColors.onBackground,
                     )
                 }
                 if (isSelected) {
@@ -74,7 +75,11 @@ fun MenuBar(
                         focusable = false,
                     ) {
                         CompositionLocalProvider(
-                            LocalMenuBoxClip provides RoundedCornerShape(6.dp)
+                            LocalMenuBoxClip provides if (myColors.isFlatTheme) {
+                                RectangleShape
+                            } else {
+                                RoundedCornerShape(6.dp)
+                            }
                         ) {
                             SubMenu(subMenu, onRequestClose = onRequestClose)
                         }

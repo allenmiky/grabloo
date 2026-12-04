@@ -68,14 +68,40 @@ val desktopShapes = MyShapes(
     defaultRounded = RoundedCornerShape(5.dp)
 )
 
+val desktopFlatShapes = MyShapes(
+    defaultRounded = RoundedCornerShape(0.dp)
+)
+
+val desktopAeroShapes = MyShapes(
+    defaultRounded = RoundedCornerShape(8.dp)
+)
+
+val desktopGrabboMacShapes = MyShapes(
+    defaultRounded = RoundedCornerShape(10.dp)
+)
+
+val desktopAnimeShapes = MyShapes(
+    defaultRounded = RoundedCornerShape(2.dp, 2.dp, 7.dp, 2.dp)
+)
+
+val desktopAnimeFlatShapes = MyShapes(
+    defaultRounded = RoundedCornerShape(8.dp, 8.dp, 0.dp, 8.dp)
+)
+
 @Composable
 actual fun myPlatformTextSizes(): TextSizes {
     return desktopTextSizes
 }
 
 @Composable
-actual fun myPlatformShapes(): MyShapes {
-    return desktopShapes
+actual fun myPlatformShapes(themeId: String): MyShapes {
+    return when (themeId) {
+        "flat_day", "flat_dark" -> desktopFlatShapes
+        "kuro_akane" -> desktopAnimeFlatShapes
+        "aero_aqua" -> desktopAeroShapes
+        "grabbo_mac_dark" -> desktopGrabboMacShapes
+        else -> desktopShapes
+    }
 }
 
 @Composable

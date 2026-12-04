@@ -53,9 +53,17 @@ class YtDlpLinkChecker(
     }
 
     private fun ensureMediaExtension(fixed: String, responseInfo: YtDlpResponseInfo): String {
-        val ext = responseInfo.requestedFormats.firstOrNull { it.hasVideo }?.extension
-            ?: responseInfo.formats.firstOrNull { it.hasVideo }?.extension
-            ?: "mp4"
+        val isAudioOnly = credentials.value.selectedQualityId == VideoQualityOptions.AUDIO_ONLY.id
+            || credentials.value.selectedFormatId == VideoQualityOptions.AUDIO_ONLY.formatSelector
+        val ext = if (isAudioOnly) {
+            responseInfo.requestedFormats.firstOrNull { it.hasAudio && !it.hasVideo }?.extension
+                ?: responseInfo.formats.firstOrNull { it.hasAudio && !it.hasVideo }?.extension
+                ?: "m4a"
+        } else {
+            responseInfo.requestedFormats.firstOrNull { it.hasVideo }?.extension
+                ?: responseInfo.formats.firstOrNull { it.hasVideo }?.extension
+                ?: "mp4"
+        }
         val currentExt = fixed.substringAfterLast('.', "").lowercase()
         return if (currentExt in MEDIA_EXTENSIONS) {
             fixed
@@ -68,6 +76,7 @@ class YtDlpLinkChecker(
         return YtDlpCli.fetchVideoInfo(
             binaryPath = Binaries.getYtDlpPath(binDir),
             link = credentials.link,
+            formatSelector = credentials.selectedFormatId,
             ytCookies = credentials.ytCookies,
             headers = credentials.headers.withUserAgent(credentials.userAgent),
         ).toResponseInfo()

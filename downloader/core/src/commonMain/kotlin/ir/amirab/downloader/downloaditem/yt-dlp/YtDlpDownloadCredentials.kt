@@ -22,6 +22,8 @@ data class YtDlpDownloadCredentials(
     override val thumbnailUrl: String? = null,
     val ytCookies: String? = null,
     override val browserProxy: Proxy? = null,
+    val selectedFormatId: String? = null,
+    val selectedQualityId: String? = null,
 ) : IYtDlpCredentials {
     override fun copy(
         link: Option<String>,

@@ -50,23 +50,57 @@ class YtDlpNewDownloadInputs(
         >(
     newDownloadUiChecker = downloadUiChecker
 ) {
-    val availableQualities = MutableStateFlow(VideoQualityOptions.NOT_CHECKED_YET)
-    val selectedQuality = MutableStateFlow<VideoQualityOption>(VideoQualityOptions.BEST)
+    private val initialPreselectedOption: VideoQualityOption? = buildPreselectedPlaceholder(
+        requestedQualityId = downloadUiChecker.credentials.value.selectedQualityId,
+        requestedFormatId = downloadUiChecker.credentials.value.selectedFormatId,
+    )
+
+    val availableQualities = MutableStateFlow(
+        if (initialPreselectedOption != null) {
+            listOf(VideoQualityOptions.BEST, initialPreselectedOption).distinctBy { it.id }
+        } else {
+            VideoQualityOptions.NOT_CHECKED_YET
+        }
+    )
+    val selectedQuality = MutableStateFlow<VideoQualityOption>(
+        initialPreselectedOption ?: VideoQualityOptions.BEST
+    )
+    private var hasAppliedRealFormats = false
 
     init {
         downloadUiChecker.responseInfo
             .onEach { responseInfo ->
-                // the qualities come from the link that was actually checked, so a failed or
-                // still running check must not leave invented resolutions behind
                 val formats = responseInfo?.formats.orEmpty()
-                val qualities = VideoQualityOptions.getAvailableQualities(formats)
-                availableQualities.value = qualities
-                // the video may no longer have the resolution that was picked before, for example
-                // after the link was edited or rechecked, and a selection that is not on the list
-                // can no longer be set again, so fall back instead of leaving a dead entry.
-                val selected = selectedQuality.value
-                if (qualities.none { it.id == selected.id }) {
-                    selectedQuality.value = qualities.first()
+                val baseQualities = VideoQualityOptions.getAvailableQualities(formats)
+                val cred = downloadUiChecker.credentials.value
+                val preselectMatch = VideoQualityOptions.matchSelection(
+                    qualities = baseQualities,
+                    requestedQualityId = cred.selectedQualityId,
+                    requestedFormatId = cred.selectedFormatId,
+                )
+                val finalQualities = if (initialPreselectedOption != null
+                    && preselectMatch == null
+                    && baseQualities == VideoQualityOptions.NOT_CHECKED_YET
+                ) {
+                    listOf(VideoQualityOptions.BEST, initialPreselectedOption).distinctBy { it.id }
+                } else {
+                    baseQualities
+                }
+                availableQualities.value = finalQualities
+
+                if (!hasAppliedRealFormats && formats.isNotEmpty() && preselectMatch != null) {
+                    hasAppliedRealFormats = true
+                    selectedQuality.value = preselectMatch
+                } else {
+                    val selected = selectedQuality.value
+                    val matchedExisting = finalQualities.firstOrNull { it.id == selected.id }
+                    if (matchedExisting != null) {
+                        selectedQuality.value = matchedExisting
+                    } else if (preselectMatch != null) {
+                        selectedQuality.value = preselectMatch
+                    } else {
+                        selectedQuality.value = finalQualities.first()
+                    }
                 }
             }
             .launchIn(scope)
@@ -78,7 +112,7 @@ class YtDlpNewDownloadInputs(
             .launchIn(scope)
     }
 
-    private val selectedFormatId = MutableStateFlow<String?>(null)
+    private val selectedFormatId = MutableStateFlow<String?>(downloadUiChecker.credentials.value.selectedFormatId)
     private val threadCount = MutableStateFlow(null as Int?)
     private val speedLimit = MutableStateFlow(0L)
     private val fileChecksum = MutableStateFlow(null as FileChecksum?)
@@ -234,5 +268,31 @@ class YtDlpNewDownloadInputs(
         val threadCount: Int?,
         val fileChecksum: FileChecksum?,
         val selectedFormatId: String?,
+    )
+}
+
+private fun buildPreselectedPlaceholder(
+    requestedQualityId: String?,
+    requestedFormatId: String?,
+): VideoQualityOption? {
+    if (requestedQualityId.isNullOrBlank() && requestedFormatId.isNullOrBlank()) return null
+    if (requestedQualityId == VideoQualityOptions.BEST.id && requestedFormatId == null) return null
+    if (requestedQualityId == VideoQualityOptions.AUDIO_ONLY.id
+        || requestedFormatId == VideoQualityOptions.AUDIO_ONLY.formatSelector
+    ) {
+        return VideoQualityOptions.AUDIO_ONLY
+    }
+    val heightMatch = requestedQualityId
+        ?.let { Regex("^(\\d{3,4})p", RegexOption.IGNORE_CASE).find(it)?.groupValues?.get(1)?.toIntOrNull() }
+        ?: requestedFormatId?.let { Regex("height<=(\\d{3,4})").find(it)?.groupValues?.get(1)?.toIntOrNull() }
+    val label = if (heightMatch != null) {
+        VideoQualityOptions.heightLabel(heightMatch, 0)
+    } else {
+        requestedQualityId ?: "Selected Quality"
+    }
+    return VideoQualityOption(
+        id = requestedQualityId ?: "preselected",
+        label = label,
+        formatSelector = requestedFormatId,
     )
 }

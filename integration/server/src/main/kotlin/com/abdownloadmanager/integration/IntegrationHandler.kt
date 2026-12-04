@@ -3,6 +3,8 @@ package com.abdownloadmanager.integration
 import com.abdownloadmanager.integration.model.AddDownloadsFromIntegration
 import com.abdownloadmanager.integration.model.ApiQueueModel
 import com.abdownloadmanager.integration.model.NewDownloadTask
+import com.abdownloadmanager.integration.model.ProbeQualitiesRequest
+import com.abdownloadmanager.integration.model.ProbeQualitiesResponse
 
 interface IntegrationHandler{
     /**
@@ -20,4 +22,7 @@ interface IntegrationHandler{
      * simply add the download using download system
      */
     suspend fun addDownload(task: NewDownloadTask): Long
+
+    suspend fun probeQualities(request: ProbeQualitiesRequest): ProbeQualitiesResponse =
+        ProbeQualitiesResponse()
 }

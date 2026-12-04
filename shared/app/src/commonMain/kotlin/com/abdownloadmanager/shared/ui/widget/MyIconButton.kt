@@ -7,6 +7,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -18,6 +20,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -104,7 +107,15 @@ fun IconActionButtonWithBrush(
     Tooltip(contentDescription) {
         WithContentColor(contentColor) {
             val isFocused by interactionSource.collectIsFocusedAsState()
+            val isHovered by interactionSource.collectIsHoveredAsState()
             val isActiveOrFocused = indicateActive || isFocused
+            val effectiveBorderColor = when {
+                !enabled -> disabledBorderColor
+                myColors.isAnimeTheme && isHovered -> SolidColor(myColors.primary / 0.7f)
+                myColors.isAnimeTheme && (borderColor is SolidColor && borderColor.value == myColors.onBackground / 10) ->
+                    SolidColor(myColors.divider)
+                else -> borderColor
+            }
             Box(
                 modifier
                     .sizeIn(mySpacings.thumbSize, mySpacings.thumbSize)
@@ -113,8 +124,14 @@ fun IconActionButtonWithBrush(
                     }
                     .border(
                         1.dp,
-                        if (enabled) borderColor else disabledBorderColor,
+                        effectiveBorderColor,
                         shape
+                    )
+                    .shadow(
+                        myColors.buttonElevation,
+                        shape,
+                        ambientColor = myColors.shadowColor,
+                        spotColor = myColors.shadowColor,
                     )
                     .ifThen(isActiveOrFocused || requiresAttention) {
                         border(
@@ -125,6 +142,7 @@ fun IconActionButtonWithBrush(
                     }
                     .clip(shape)
                     .background(if (enabled) backgroundColor else disabledBackgroundColor)
+                    .hoverable(interactionSource)
                     .clickable(
                         enabled = enabled,
                         indication = LocalIndication.current,

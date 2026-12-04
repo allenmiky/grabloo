@@ -3,6 +3,8 @@ package com.abdownloadmanager.integration
 import com.abdownloadmanager.integration.model.AddDownloadsFromIntegration
 import com.abdownloadmanager.integration.model.ApiQueueModel
 import com.abdownloadmanager.integration.model.NewDownloadTask
+import com.abdownloadmanager.integration.model.ProbeQualitiesRequest
+import com.abdownloadmanager.integration.model.ProbeQualitiesResponse
 import io.ktor.server.application.Application
 import io.ktor.server.application.install
 import io.ktor.server.auth.Authentication
@@ -70,6 +72,11 @@ internal fun Application.setupRouting(
                 itemsToAdd.onFailure { it.printStackTrace() }
                 integrationHandler.addDownload(itemsToAdd.getOrThrow())
                 call.respondText("OK")
+            }
+            post("/probe-qualities") {
+                val request = json.decodeFromString<ProbeQualitiesRequest>(call.receiveText())
+                val response = integrationHandler.probeQualities(request)
+                call.respondText(json.encodeToString(ProbeQualitiesResponse.serializer(), response))
             }
             post("/ping") {
                 call.respondText("pong")

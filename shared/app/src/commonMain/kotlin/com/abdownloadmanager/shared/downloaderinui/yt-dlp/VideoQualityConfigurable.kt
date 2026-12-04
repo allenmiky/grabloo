@@ -103,8 +103,11 @@ object VideoQualityOptions {
      * a stable, readable id per entry. the fps and codec are part of it because the same height can
      * appear several times, and a duplicate id would make one entry overwrite the other.
      */
-    private fun optionId(height: Int, fps: Int, codec: String): String =
-        "${height}p${fps.takeIf { it > 0 } ?: ""}-${codec.filter { it.isLetterOrDigit() }.lowercase()}"
+    private fun optionId(height: Int, fps: Int, codec: String): String {
+        val cleanCodec = codec.filter { it.isLetterOrDigit() }.lowercase()
+        val base = "${height}p${fps.takeIf { it > 0 } ?: ""}"
+        return if (cleanCodec.isNotEmpty()) "$base-$cleanCodec" else base
+    }
 
     /**
      * the order the codecs are listed in inside one resolution: the most playable one first, so the
@@ -136,12 +139,20 @@ object VideoQualityOptions {
     }
 
     /**
-     * m3u8 streams are skipped because they duplicate the https formats of the same quality while
-     * downloading over a chunked stream, which is much slower and cannot be resumed as reliably.
+     * m3u8 streams are skipped when progressive https formats exist because they duplicate the
+     * same qualities while downloading slower. when a site only serves engine-supported HLS streams
+     * (e.g. Kick, NatGeo, Twitch), fall back to those so qualities & audio can still be picked.
      * drm protected streams are skipped because they cannot be downloaded at all.
      */
-    private fun List<YtDlpFormat>.selectable(): List<YtDlpFormat> =
-        filter { it.isProgressive && !it.isDrm }
+    private fun List<YtDlpFormat>.selectable(): List<YtDlpFormat> {
+        val nonDrm = filter { !it.isDrm }
+        val progressive = nonDrm.filter { it.isProgressive }
+        return if (progressive.any { it.hasVideo && it.height > 0 }) {
+            progressive
+        } else {
+            nonDrm.filter { it.isEngineSupported }.ifEmpty { progressive }
+        }
+    }
 
     /**
      * a pre-muxed stream reports the bitrate of its video *and* its audio together, so comparing it
@@ -160,12 +171,23 @@ object VideoQualityOptions {
     fun getAvailableQualities(formats: List<YtDlpFormat>): List<VideoQualityOption> {
         val usable = formats.selectable()
         val videoFormats = usable.filter { it.hasVideo && it.height > 0 }
-        if (videoFormats.isEmpty()) {
-            return NOT_CHECKED_YET
-        }
         val audioFormat = usable
             .filter { !it.hasVideo && it.hasAudio }
             .maxByOrNull { it.bitrate ?: 0L }
+        if (videoFormats.isEmpty()) {
+            return if (audioFormat != null) {
+                listOf(
+                    AUDIO_ONLY.copy(
+                        label = audioFormat.audioCodecName()
+                            ?.let { "${AUDIO_ONLY.label} · $it" }
+                            ?: AUDIO_ONLY.label,
+                        fileSizeBytes = audioFormat.fileSize,
+                    )
+                )
+            } else {
+                NOT_CHECKED_YET
+            }
+        }
 
         val options = mutableListOf(bestOption(videoFormats, audioFormat))
 
@@ -293,6 +315,32 @@ object VideoQualityOptions {
             audio != null -> audio
             else -> null
         }
+    }
+
+    fun matchSelection(
+        qualities: List<VideoQualityOption>,
+        requestedQualityId: String?,
+        requestedFormatId: String?,
+    ): VideoQualityOption? {
+        if (requestedQualityId.isNullOrBlank() && requestedFormatId.isNullOrBlank()) return null
+        if (!requestedQualityId.isNullOrBlank()) {
+            qualities.firstOrNull { it.id == requestedQualityId }?.let { return it }
+        }
+        if (!requestedFormatId.isNullOrBlank()) {
+            qualities.firstOrNull { it.formatSelector == requestedFormatId }?.let { return it }
+        }
+        if (requestedQualityId == "audio" || requestedFormatId == AUDIO_ONLY.formatSelector) {
+            qualities.firstOrNull { it.id == "audio" }?.let { return it }
+        }
+        val targetHeight = requestedQualityId
+            ?.let { Regex("^(\\d{3,4})p", RegexOption.IGNORE_CASE).find(it)?.groupValues?.get(1) }
+            ?: requestedFormatId?.let { Regex("height<=(\\d{3,4})").find(it)?.groupValues?.get(1) }
+        if (targetHeight != null) {
+            val prefix = "${targetHeight}p"
+            qualities.firstOrNull { !it.isAlternative && it.id.startsWith(prefix) }?.let { return it }
+            qualities.firstOrNull { it.id.startsWith(prefix) }?.let { return it }
+        }
+        return null
     }
 }
 

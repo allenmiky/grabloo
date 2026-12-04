@@ -15,6 +15,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -75,10 +76,15 @@ fun SubMenu(
     }
 
     WithContentColor(myColors.onMenuColor) {
-        val shape = LocalMenuBoxClip.current
+        val shape = if (myColors.isFlatTheme) RectangleShape else LocalMenuBoxClip.current
         Column(
             Modifier
-                .shadow(16.dp, shape)
+                .shadow(
+                    myColors.menuElevation,
+                    shape,
+                    ambientColor = myColors.shadowColor,
+                    spotColor = myColors.shadowColor,
+                )
                 .clip(shape)
                 .width(IntrinsicSize.Max)
                 .widthIn(140.dp)
@@ -153,7 +159,7 @@ private fun ReactableItem(
                 iconPainter,
                 null,
                 iconModifier,
-                tint = if (isHighlighted) Color.White else myColors.onBackground
+                tint = if (isHighlighted) myColors.selectedRowText else myColors.onBackground
             )
             Spacer(Modifier.width(8.dp))
         }
@@ -161,13 +167,13 @@ private fun ReactableItem(
             title.rememberString(),
             Modifier.weight(1f),
             fontSize = myTextSizes.base,
-            color = if (isHighlighted) Color.White else myColors.onBackground,
+            color = if (isHighlighted) myColors.selectedRowText else myColors.onBackground,
             fontWeight = if (isHighlighted) FontWeight.Medium else FontWeight.Normal,
             softWrap = false,
             maxLines = 1,
         )
         Spacer(Modifier.width(16.dp))
-        WithContentColor(if (isHighlighted) Color.White else myColors.onBackground) {
+        WithContentColor(if (isHighlighted) myColors.selectedRowText else myColors.onBackground) {
             extraContent()
         }
     }
@@ -312,7 +318,7 @@ private fun RenderShortcutStroke(shortcutStroke: PlatformKeyStroke) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(1.dp)
         ) {
-            val shape = RoundedCornerShape(3.dp)
+            val shape = if (myColors.isFlatTheme) RectangleShape else RoundedCornerShape(3.dp)
             WithContentColor(myColors.onBackground) {
                 Text(
                     modifiers.joinToString("+"),

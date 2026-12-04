@@ -108,30 +108,105 @@ object YtDlpCli {
      *
      * @see YtDlpDownloadCredentials.ytCookies
      */
-    private fun getCookieArgs(ytCookies: String? = null): List<String> {
-        if (!ytCookies.isNullOrBlank()) {
-            return try {
-                val tmpFile = File.createTempFile("grabbo_cookies_", ".txt")
-                tmpFile.deleteOnExit()
-                tmpFile.writeText(ytCookies)
-                listOf("--cookies", tmpFile.absolutePath)
-            } catch (e: Exception) {
+    private fun findLocalCookieFile(): File? {
+        val userHome = System.getProperty("user.home") ?: return null
+        val candidates = listOf(
+            File(userHome, ".config/yt-dlp/cookies.txt"),
+            File(userHome, ".config/abdownloadmanager/cookies.txt"),
+            File(userHome, ".abdownloadmanager/cookies.txt"),
+        )
+        return candidates.firstOrNull { it.exists() && it.isFile }
+    }
+
+    private suspend fun <T> withCookieArgs(
+        ytCookies: String?,
+        useLocalCookieFallback: Boolean = true,
+        block: suspend (List<String>) -> T,
+    ): T {
+        var tempCookieFile: File? = null
+        return try {
+            val cookieArgs = if (!ytCookies.isNullOrBlank()) {
+                runCatching {
+                    File.createTempFile("grabbo_cookies_", ".txt").also { file ->
+                        tempCookieFile = file
+                        file.writeText(ytCookies)
+                    }.let { listOf("--cookies", it.absolutePath) }
+                }.getOrElse { emptyList() }
+            } else if (useLocalCookieFallback) {
+                findLocalCookieFile()?.let { listOf("--cookies", it.absolutePath) }.orEmpty()
+            } else {
                 emptyList()
             }
+            block(cookieArgs)
+        } finally {
+            tempCookieFile?.delete()
         }
-        val userHome = System.getProperty("user.home")
-        if (userHome != null) {
-            val candidates = listOf(
-                File(userHome, ".config/yt-dlp/cookies.txt"),
-                File(userHome, ".config/abdownloadmanager/cookies.txt"),
-                File(userHome, ".abdownloadmanager/cookies.txt"),
-            )
-            val existing = candidates.firstOrNull { it.exists() && it.isFile }
-            if (existing != null) {
-                return listOf("--cookies", existing.absolutePath)
+    }
+
+    internal fun isYouTubeLink(link: String): Boolean {
+        val host = ir.amirab.util.HttpUrlUtils.getHost(link)?.lowercase() ?: return false
+        return host == "youtu.be" ||
+            host == "youtube.com" ||
+            host.endsWith(".youtube.com") ||
+            host == "youtube-nocookie.com" ||
+            host.endsWith(".youtube-nocookie.com")
+    }
+
+    private fun headersWithoutCookie(headers: Map<String, String>?): Map<String, String>? =
+        headers?.filterKeys { !it.equals("cookie", ignoreCase = true) }?.takeIf { it.isNotEmpty() }
+
+    private fun isCookieSessionError(message: String?): Boolean {
+        val text = message?.lowercase().orEmpty()
+        return "page needs to be reloaded" in text ||
+            "innertube_context" in text ||
+            "cookies are no longer valid" in text
+    }
+
+    /**
+     * For YouTube, run cookieless first so stale/signed-in browser cookies do not trigger
+     * "The page needs to be reloaded" or KeyError('INNERTUBE_CONTEXT') on public videos, and
+     * automatically retry with [ytCookies] only when cookieless extraction fails (e.g. login/bot gate).
+     */
+    private suspend fun <T> runWithCookieStrategy(
+        link: String,
+        ytCookies: String?,
+        headers: Map<String, String>?,
+        block: suspend (cookieArgs: List<String>, attemptHeaders: Map<String, String>?) -> T,
+    ): T {
+        val hasCookieHeader = headers?.keys?.any { it.equals("cookie", ignoreCase = true) } == true
+        val hasCookies = !ytCookies.isNullOrBlank() || hasCookieHeader || findLocalCookieFile() != null
+
+        if (isYouTubeLink(link)) {
+            val firstFailure = try {
+                return withCookieArgs(ytCookies = null, useLocalCookieFallback = false) { cookieArgs ->
+                    block(cookieArgs, headersWithoutCookie(headers))
+                }
+            } catch (e: YtDlpCommandFailedException) {
+                if (!hasCookies) throw e
+                e
+            }
+            return try {
+                withCookieArgs(ytCookies = ytCookies, useLocalCookieFallback = true) { cookieArgs ->
+                    block(cookieArgs, headers)
+                }
+            } catch (secondFailure: YtDlpCommandFailedException) {
+                if (isCookieSessionError(secondFailure.message) && !isCookieSessionError(firstFailure.message)) {
+                    throw firstFailure
+                }
+                throw secondFailure
             }
         }
-        return emptyList()
+
+        return try {
+            withCookieArgs(ytCookies = ytCookies, useLocalCookieFallback = true) { cookieArgs ->
+                block(cookieArgs, headers)
+            }
+        } catch (e: YtDlpCommandFailedException) {
+            if (!hasCookies || !isCookieSessionError(e.message)) throw e
+            withCookieArgs(ytCookies = null, useLocalCookieFallback = false) { cookieArgs ->
+                block(cookieArgs, headersWithoutCookie(headers))
+            }
+        }
     }
 
     /** Add browser-captured request headers to extraction and media requests. */
@@ -173,14 +248,16 @@ object YtDlpCli {
         proxy: String? = null,
     ): YtDlpVideoInfo {
         requireBinary(binaryPath)
-        val root = runToJson(
-            binaryPath = binaryPath,
-            args = baseArgs + youtubeExtractorArgs + getCookieArgs(ytCookies) + getHeaderArgs(headers) + getProxyArgs(proxy) + buildList {
-                add("--dump-single-json")
-                addFormatSelector(formatSelector)
-                add(link)
-            }
-        )
+        val root = runWithCookieStrategy(link, ytCookies, headers) { cookieArgs, attemptHeaders ->
+            runToJson(
+                binaryPath = binaryPath,
+                args = baseArgs + youtubeExtractorArgs + cookieArgs + getHeaderArgs(attemptHeaders) + getProxyArgs(proxy) + buildList {
+                    add("--dump-single-json")
+                    addFormatSelector(formatSelector)
+                    add(link)
+                }
+            )
+        }
         val sizes = root["requested_formats"].asArray().mapNotNull {
             it.numberOrNull("filesize") ?: it.numberOrNull("filesize_approx")
         }
@@ -191,7 +268,24 @@ object YtDlpCli {
         val directHeaders = root.headersOrEmpty("http_headers")
         val finalRequestedFormats = when {
             requestedFormats.isNotEmpty() -> requestedFormats
-            rootFormat != null && rootFormat.url != null -> listOf(rootFormat)
+            rootFormat != null && rootFormat.url != null -> {
+                val companionAudio = if (
+                    rootFormat.hasVideo &&
+                    rootFormat.isHls &&
+                    (rootFormat.audioCodec == null || rootFormat.audioCodec == "none")
+                ) {
+                    formats.lastOrNull {
+                        !it.hasVideo &&
+                            it.hasAudio &&
+                            it.isEngineSupported &&
+                            it.url != null &&
+                            it.url != rootFormat.url
+                    }
+                } else {
+                    null
+                }
+                listOfNotNull(rootFormat, companionAudio)
+            }
             else -> emptyList()
         }
         return YtDlpVideoInfo(
@@ -219,10 +313,12 @@ object YtDlpCli {
         proxy: String? = null,
     ): List<YtDlpFormat> {
         requireBinary(binaryPath)
-        val root = runToJson(
-            binaryPath = binaryPath,
-            args = baseArgs + youtubeExtractorArgs + getCookieArgs(ytCookies) + getHeaderArgs(headers) + getProxyArgs(proxy) + listOf("--dump-single-json", link)
-        )
+        val root = runWithCookieStrategy(link, ytCookies, headers) { cookieArgs, attemptHeaders ->
+            runToJson(
+                binaryPath = binaryPath,
+                args = baseArgs + youtubeExtractorArgs + cookieArgs + getHeaderArgs(attemptHeaders) + getProxyArgs(proxy) + listOf("--dump-single-json", link)
+            )
+        }
         return root["formats"]
             .asArray()
             .mapNotNull { it.asFormat() }
@@ -248,102 +344,104 @@ object YtDlpCli {
         onLogLine: (YtDlpLogLine) -> Unit = {},
     ): File? {
         requireBinary(binaryPath)
-        return withContext(Dispatchers.IO) {
-            val command = buildList {
-                add(binaryPath)
-                addAll(baseArgs)
-                addAll(youtubeExtractorArgs)
-                addAll(getCookieArgs(ytCookies))
-                addAll(getHeaderArgs(headers))
-                addAll(getProxyArgs(proxy))
-                add("--newline")
-                add("--ffmpeg-location")
-                add(ffmpegDir)
-                add("--progress-template")
-                add(progressTemplate)
-                addFormatSelector(formatSelector)
-                add("--merge-output-format")
-                add("mp4")
-                add("-o")
-                add(outputFilePath)
-                if (resolvedPathOutput != null) {
-                    // the real file name is only known once yt-dlp picked a container, and asking
-                    // for it in a separate dry run means extracting the page a second time.
-                    // --print-to-file keeps it off stdout so it cannot mix into the progress lines.
-                    add("--print-to-file")
-                    add("after_move:filepath")
-                    add(resolvedPathOutput.absolutePath)
-                }
-                add(link)
-            }
-            val process = ProcessBuilder(*command.toTypedArray())
-                .withoutJPackageEnvVariable()
-                .redirectErrorStream(true)
-                .start()
-            val killOnCancel = currentCoroutineContext().job.invokeOnCompletion {
-                process.destroyForcibly()
-            }
-            try {
-                // yt-dlp streams everything on stdout, keep just enough of the tail to be able to
-                // report why it failed once it exits.
-                val recentOutput = ArrayDeque<String>()
-                fun recordLine(text: String) {
-                    val trimmed = text.trim()
-                    if (trimmed.isEmpty()) return
-                    recentOutput.addLast(trimmed)
-                    while (recentOutput.size > 20) {
-                        recentOutput.removeFirst()
+        return runWithCookieStrategy(link, ytCookies, headers) { cookieArgs, attemptHeaders ->
+            withContext(Dispatchers.IO) {
+                val command = buildList {
+                    add(binaryPath)
+                    addAll(baseArgs)
+                    addAll(youtubeExtractorArgs)
+                    addAll(cookieArgs)
+                    addAll(getHeaderArgs(attemptHeaders))
+                    addAll(getProxyArgs(proxy))
+                    add("--newline")
+                    add("--ffmpeg-location")
+                    add(ffmpegDir)
+                    add("--progress-template")
+                    add(progressTemplate)
+                    addFormatSelector(formatSelector)
+                    add("--merge-output-format")
+                    add("mp4")
+                    add("-o")
+                    add(outputFilePath)
+                    if (resolvedPathOutput != null) {
+                        // the real file name is only known once yt-dlp picked a container, and asking
+                        // for it in a separate dry run means extracting the page a second time.
+                        // --print-to-file keeps it off stdout so it cannot mix into the progress lines.
+                        add("--print-to-file")
+                        add("after_move:filepath")
+                        add(resolvedPathOutput.absolutePath)
                     }
+                    add(link)
                 }
-                process.inputStream.bufferedReader().use { reader ->
-                    val line = StringBuilder()
-                    while (true) {
-                        val read = reader.read()
-                        if (read == -1) break
-                        if (read == '\n'.code) {
-                            val text = line.toString()
-                            recordLine(text)
-                            handleLine(text, onProgress, onLogLine)
-                            line.setLength(0)
-                        } else {
-                            line.append(read.toChar())
+                val process = ProcessBuilder(*command.toTypedArray())
+                    .withoutJPackageEnvVariable()
+                    .redirectErrorStream(true)
+                    .start()
+                val killOnCancel = currentCoroutineContext().job.invokeOnCompletion {
+                    process.destroyForcibly()
+                }
+                try {
+                    // yt-dlp streams everything on stdout, keep just enough of the tail to be able to
+                    // report why it failed once it exits.
+                    val recentOutput = ArrayDeque<String>()
+                    fun recordLine(text: String) {
+                        val trimmed = text.trim()
+                        if (trimmed.isEmpty()) return
+                        recentOutput.addLast(trimmed)
+                        while (recentOutput.size > 20) {
+                            recentOutput.removeFirst()
                         }
                     }
-                    if (line.isNotEmpty()) {
-                        recordLine(line.toString())
-                        handleLine(line.toString(), onProgress, onLogLine)
+                    process.inputStream.bufferedReader().use { reader ->
+                        val line = StringBuilder()
+                        while (true) {
+                            val read = reader.read()
+                            if (read == -1) break
+                            if (read == '\n'.code) {
+                                val text = line.toString()
+                                recordLine(text)
+                                handleLine(text, onProgress, onLogLine)
+                                line.setLength(0)
+                            } else {
+                                line.append(read.toChar())
+                            }
+                        }
+                        if (line.isNotEmpty()) {
+                            recordLine(line.toString())
+                            handleLine(line.toString(), onProgress, onLogLine)
+                        }
                     }
-                }
-                if (!currentCoroutineContext().isActive) {
-                    throw CancellationException("Download cancelled")
-                }
-                if (!process.waitFor(1, TimeUnit.HOURS)) {
-                    process.destroyForcibly()
                     if (!currentCoroutineContext().isActive) {
                         throw CancellationException("Download cancelled")
                     }
-                    throw YtDlpCommandFailedException("yt-dlp did not finish in time")
-                }
-                if (!currentCoroutineContext().isActive) {
-                    throw CancellationException("Download cancelled")
-                }
-                val exitCode = process.exitValue()
-                if (exitCode != 0) {
+                    if (!process.waitFor(1, TimeUnit.HOURS)) {
+                        process.destroyForcibly()
+                        if (!currentCoroutineContext().isActive) {
+                            throw CancellationException("Download cancelled")
+                        }
+                        throw YtDlpCommandFailedException("yt-dlp did not finish in time")
+                    }
                     if (!currentCoroutineContext().isActive) {
                         throw CancellationException("Download cancelled")
                     }
-                    throw YtDlpCommandFailedException(describeFailure(recentOutput.toList(), exitCode))
+                    val exitCode = process.exitValue()
+                    if (exitCode != 0) {
+                        if (!currentCoroutineContext().isActive) {
+                            throw CancellationException("Download cancelled")
+                        }
+                        throw YtDlpCommandFailedException(describeFailure(recentOutput.toList(), exitCode))
+                    }
+                } finally {
+                    killOnCancel.dispose()
+                    if (process.isAlive) {
+                        process.destroyForcibly()
+                    }
                 }
-            } finally {
-                killOnCancel.dispose()
-                if (process.isAlive) {
-                    process.destroyForcibly()
+                if (resolvedPathOutput == null) {
+                    return@withContext null
                 }
+                readResolvedPath(resolvedPathOutput)
             }
-            if (resolvedPathOutput == null) {
-                return@withContext null
-            }
-            readResolvedPath(resolvedPathOutput)
         }
     }
 
@@ -464,6 +562,8 @@ object YtDlpCli {
             process.destroyForcibly()
             throw YtDlpCommandFailedException("yt-dlp did not answer in time for ${args.lastOrNull()}")
         }
+        // Always drain stdout/stderr before reading output lines so fast exits never truncate errors.
+        collector.join()
         if (process.exitValue() != 0) {
             val lines = synchronized(output) { output.toString() }
                 .lineSequence().map { it.trim() }.toList()
@@ -471,8 +571,6 @@ object YtDlpCli {
                 describeFailure(lines, process.exitValue()),
             )
         }
-        // the process has exited, so the stream is at EOF and the collector is about to finish
-        collector.join()
         synchronized(output) { output.toString() }
     }
 
@@ -495,14 +593,18 @@ object YtDlpCli {
     private fun JsonElement?.asFormat(): YtDlpFormat? {
         val obj = this as? JsonObject ?: return null
         val formatId = obj.textOrNull("format_id") ?: return null
+        val videoCodec = obj.textOrNull("vcodec")
+            ?: obj.textOrNull("video_ext")?.takeIf { it.equals("none", ignoreCase = true) }
+        val audioCodec = obj.textOrNull("acodec")
+            ?: obj.textOrNull("audio_ext")?.takeIf { it.equals("none", ignoreCase = true) }
         return YtDlpFormat(
             formatId = formatId,
             extension = obj.textOrNull("ext").orEmpty(),
             resolution = obj.textOrNull("resolution"),
             frameRate = obj.numberOrNull("fps")?.toDouble(),
             fileSize = obj.numberOrNull("filesize") ?: obj.numberOrNull("filesize_approx"),
-            videoCodec = obj.textOrNull("vcodec"),
-            audioCodec = obj.textOrNull("acodec"),
+            videoCodec = videoCodec,
+            audioCodec = audioCodec,
             note = obj.textOrNull("format_note"),
             explicitHeight = obj.numberOrNull("height")?.toInt(),
             explicitWidth = obj.numberOrNull("width")?.toInt(),

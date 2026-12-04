@@ -24,7 +24,7 @@ fun ABDownloaderTheme(
         LocalMyColors provides animatedColors(myColors),
         LocalUiScale provides uiScale,
         LocalSystemDensity provides systemDensity,
-        LocalMyShapes provides myPlatformShapes(),
+        LocalMyShapes provides myPlatformShapes(myColors.id),
         LocalSpacing provides myPlatformSpacing(),
     ) {
         CompositionLocalProvider(

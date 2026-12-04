@@ -96,6 +96,7 @@ class HLSDownloadJob(
     override suspend fun reset() {
         pause()
         clearPartDownloaderList()
+        aesKeyProvider.clear()
         setParts(emptyList())
         downloadItem.contentLength = IDownloadItem.LENGTH_UNKNOWN
         downloadItem.status = DownloadStatus.Added
@@ -235,6 +236,7 @@ class HLSDownloadJob(
     }
 
     fun onLinkChanged() {
+        aesKeyProvider.clear()
         scope.launch {
             if (activeDownloadScope?.isActive == true) {
                 pause()
@@ -464,6 +466,11 @@ class HLSDownloadJob(
     }
 
     private val speedLimiter = SpeedLimiter()
+    private val aesKeyProvider = HlsAesKeyProvider(
+        client = client,
+        getBaseUrl = { downloadItem.link },
+        getCredentials = { downloadItem },
+    )
 
     private val partDownloaderList = ConcurrentHashMap<Long, HLSPartDownloader>()
     private val listenerJobs: MutableMap<Long, Job> = ConcurrentHashMap<Long, Job>()
@@ -488,6 +495,7 @@ class HLSDownloadJob(
                         speedLimiter,
                     ),
                     downloadCredentials = downloadItem,
+                    keyProvider = aesKeyProvider,
                 ).also { partDownloader: HLSPartDownloader ->
                     partDownloader.onTooManyErrors = {
                         onPartHaveToManyError(it)
@@ -530,9 +538,14 @@ class HLSDownloadJob(
     // we should compare those and update them
     // we reset the whole if we found different duration
     fun updateParts(
-        playlist: MediaPlaylist
+        playlist: MediaPlaylist,
+        playlistUrl: String? = downloadItem.link,
     ) {
         val rawSegments = playlist.mediaSegments()
+        val segmentEncryptions = resolveEffectiveSegmentEncryptions(
+            playlist = playlist,
+            playlistUrl = playlistUrl,
+        )
         val newParts = ArrayList<MediaSegment>(rawSegments.size + 1)
         val firstMap = rawSegments.firstOrNull()?.segmentMap()?.orElse(null)
         if (firstMap != null && firstMap.uri().isNotBlank()) {
@@ -550,6 +563,7 @@ class HLSDownloadJob(
                     segmentIndex = playlist.mediaSequence() + index,
                     link = segment.uri(),
                     duration = segment.duration(),
+                    encryption = segmentEncryptions[index],
                 )
             )
         }
@@ -567,7 +581,7 @@ class HLSDownloadJob(
             val oldPart = oldPartsMap[newPart.segmentIndex]
             var newPartToAdd = newPart
             if (oldPart != null) {
-                if (oldPart.duration == newPart.duration) {
+                if (oldPart.duration == newPart.duration && oldPart.encryption == newPart.encryption) {
                     newPartToAdd = newPart.copy(
                         isCompleted = oldPart.isCompleted
                     )
@@ -579,6 +593,7 @@ class HLSDownloadJob(
             }
             newPartsToSave.add(newPartToAdd)
         }
+        setParts(newPartsToSave)
     }
 
     private suspend fun initialParts(): HLSResponseInfo {
@@ -588,7 +603,8 @@ class HLSDownloadJob(
             HLSResponseInfo.fromConnection(it)
         }
         updateParts(
-            response.hlsManifest
+            playlist = response.hlsManifest,
+            playlistUrl = response.httpResponseInfo.requestUrl,
         )
         return response
     }

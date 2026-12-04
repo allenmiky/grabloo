@@ -397,10 +397,16 @@ fun CustomWindow(
     // frame and a transparent window have to be decided together. On Windows the system already
     // rounds the frame, so that path stays opaque.
     val roundedFrame = !isAeroSnapSupported && myColors.usesRoundedWindowFrame()
+    // Native transparency can only be configured before the window becomes displayable. Keep it
+    // tied to the (constant) platform decision instead of the active theme, otherwise switching
+    // between rounded and flat themes at runtime makes Compose re-apply it and AWT throws
+    // "Cannot change transparency if window is already displayable". A transparent window is safe
+    // for flat themes too, because they paint an opaque background over the whole window.
+    val transparentWindow = !isAeroSnapSupported
 
     Window(
         state = state,
-        transparent = roundedFrame,
+        transparent = transparentWindow,
         decoration = undecorated,
         icon = icon,
         title = title,

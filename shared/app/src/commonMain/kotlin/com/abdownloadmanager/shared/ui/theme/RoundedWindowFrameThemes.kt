@@ -17,6 +17,10 @@ private val roundedWindowFrameThemeIds = setOf(
     "day_white",
     "graphite",
     "ocean_teal",
+    "kuro_akane",
+    "grabbo_mac_dark", // Grabbo Mac Dark
+    "ghstly_dark",    // Ghstly Dark
+    "ghstly_white",   // Ghstly White
 )
 
 /**

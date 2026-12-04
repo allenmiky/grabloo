@@ -14,6 +14,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -406,6 +407,24 @@ private fun ProgressAndPercent(
         DownloadProgressStatus.Downloading -> myColors.primaryButtonGradient
         DownloadProgressStatus.Retrying -> myColors.errorGradient
     }
+    val progressBackground = if (
+        myColors.isFlatTheme && isSelected() && status == DownloadProgressStatus.Downloading
+    ) {
+        if (myColors.isLight) {
+            Brush.linearGradient(listOf(Color(0xFF14532D), Color(0xFF14532D)))
+        } else {
+            Brush.linearGradient(listOf(Color(0xFFDCFCE7), Color(0xFFDCFCE7)))
+        }
+    } else {
+        background
+    }
+    val progressFillColor = if (
+        myColors.isFlatTheme && isSelected() && status == DownloadProgressStatus.Downloading
+    ) {
+        Color.White
+    } else {
+        null
+    }
 
     var statusString = myStringResource(
         if (isWaiting) {
@@ -434,7 +453,7 @@ private fun ProgressAndPercent(
         if (status != DownloadProgressStatus.Added) {
             Spacer(Modifier.height(2.dp))
             ProgressStatus(
-                percent, background
+                percent, progressBackground, progressFillColor
             )
         }
     }
@@ -444,6 +463,7 @@ private fun ProgressAndPercent(
 private fun ProgressStatus(
     percent: Int?,
     background: Brush = myColors.primaryButtonGradient,
+    fillColor: Color? = null,
 ) {
     val shape = RoundedCornerShape(2.dp)
     Box(
@@ -452,21 +472,21 @@ private fun ProgressStatus(
             .height(4.dp)
             .clip(shape)
             .background(myColors.divider)
-    ) {
-        if (percent != null) {
-            val w = (percent / 100f).coerceIn(0f..1f)
-            Spacer(
-                Modifier
-                    .fillMaxHeight()
-                    .fillMaxWidth(
-                        animateFloatAsState(
-                            w,
-                            tween(100)
-                        ).value
+        ) {
+            if (percent != null) {
+                val w = (percent / 100f).coerceIn(0f..1f)
+                Spacer(
+                    Modifier
+                        .fillMaxHeight()
+                        .fillMaxWidth(
+                            animateFloatAsState(
+                                w,
+                                tween(100)
+                            ).value
+                        )
+                        .clip(shape)
+                        .background(fillColor?.let { SolidColor(it) } ?: background)
                     )
-                    .clip(shape)
-                    .background(background)
-            )
         }
     }
 }

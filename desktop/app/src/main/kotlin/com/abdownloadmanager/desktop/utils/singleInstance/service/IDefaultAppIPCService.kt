@@ -3,6 +3,8 @@ package com.abdownloadmanager.desktop.utils.singleInstance.service
 import com.abdownloadmanager.integration.model.AddDownloadsFromIntegration
 import com.abdownloadmanager.integration.model.ApiQueueModel
 import com.abdownloadmanager.integration.model.NewDownloadTask
+import com.abdownloadmanager.integration.model.ProbeQualitiesRequest
+import com.abdownloadmanager.integration.model.ProbeQualitiesResponse
 import ir.amirab.downloader.downloaditem.DownloadJobStatus
 import ir.amirab.downloader.utils.ExceptionUtils
 import kotlinx.coroutines.flow.Flow
@@ -15,6 +17,7 @@ interface IDefaultAppIPCService {
     // download
     suspend fun addDownloadByGui(request: AddDownloadsFromIntegration)
     suspend fun addDownload(request: NewDownloadTask): Long
+    suspend fun probeQualities(request: ProbeQualitiesRequest): ProbeQualitiesResponse
 
     suspend fun pauseDownload(ids: List<Long>)
     suspend fun resumeDownload(ids: List<Long>)

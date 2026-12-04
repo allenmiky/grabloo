@@ -7,8 +7,8 @@ import com.abdownloadmanager.shared.util.downloadlocation.PlatformDownloadLocati
 expect object PlatformDefaultSettings : DefaultAppSettings
 
 abstract class DefaultAppSettings {
-    open val theme: String get() = "mojave_dark"
-    open val defaultDarkTheme: String get() = "mojave_dark"
+    open val theme: String get() = "grabbo_mac_dark"
+    open val defaultDarkTheme: String get() = "grabbo_mac_dark"
     open val defaultLightTheme: String get() = "day_white"
     open val language: String? get() = null
     open val font: String? get() = null

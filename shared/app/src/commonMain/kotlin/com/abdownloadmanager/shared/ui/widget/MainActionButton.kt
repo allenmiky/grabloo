@@ -6,6 +6,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import com.abdownloadmanager.shared.util.div
+import com.abdownloadmanager.shared.util.brighten
 import com.abdownloadmanager.shared.util.ui.myColors
 
 
@@ -19,6 +20,7 @@ fun PrimaryMainActionButton(
 ) {
     val backgroundColor = SolidColor(myColors.primary)
     val borderColor = SolidColor(myColors.primary)
+    val hoverBackgroundColor = SolidColor(myColors.primary.brighten())
     val disabledBackgroundColor = SolidColor(myColors.primary / 0.5f)
     val disabledBorderColor = SolidColor(myColors.primary / 0.5f)
     ActionButton(
@@ -28,6 +30,7 @@ fun PrimaryMainActionButton(
         onClick = onClick,
         onLongClick = onLongClick,
         backgroundColor = backgroundColor,
+        hoverBackgroundColor = hoverBackgroundColor,
         disabledBackgroundColor = disabledBackgroundColor,
         borderColor = borderColor,
         disabledBorderColor = disabledBorderColor,

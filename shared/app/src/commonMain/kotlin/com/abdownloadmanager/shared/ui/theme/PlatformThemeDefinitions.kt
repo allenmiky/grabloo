@@ -13,7 +13,7 @@ expect fun myPlatformScrollbarStyle(): ScrollbarStyle
 expect fun myPlatformTextSizes(): TextSizes
 
 @Composable
-expect fun myPlatformShapes(): MyShapes
+expect fun myPlatformShapes(themeId: String): MyShapes
 
 @Composable
 expect fun myPlatformSpacing(): MySpacings

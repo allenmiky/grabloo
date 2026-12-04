@@ -6,6 +6,8 @@ import com.abdownloadmanager.integration.IntegrationHandler
 import com.abdownloadmanager.integration.model.AddDownloadsFromIntegration
 import com.abdownloadmanager.integration.model.ApiQueueModel
 import com.abdownloadmanager.integration.model.NewDownloadTask
+import com.abdownloadmanager.integration.model.ProbeQualitiesRequest
+import com.abdownloadmanager.integration.model.ProbeQualitiesResponse
 import ir.amirab.downloader.downloaditem.contexts.RemovedBy
 import ir.amirab.downloader.downloaditem.contexts.User
 import ir.amirab.downloader.monitor.CompletedDownloadItemState
@@ -32,6 +34,11 @@ class DefaultAppIPCServiceImpl : IDefaultAppIPCService, KoinComponent {
     override suspend fun addDownload(request: NewDownloadTask): Long {
         awaitAppBoot()
         return integrationHandler.addDownload(request)
+    }
+
+    override suspend fun probeQualities(request: ProbeQualitiesRequest): ProbeQualitiesResponse {
+        awaitAppBoot()
+        return integrationHandler.probeQualities(request)
     }
 
     override suspend fun pauseDownload(ids: List<Long>) {

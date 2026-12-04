@@ -106,27 +106,37 @@ if (Platform.isLinux()) {
         }
     }
     // Stale terminals or Gradle daemons on Wayland/Xwayland can keep an outdated XAUTHORITY path
-    // across desktop restarts, causing AWTError (:0). Resolve the live xauth cookie at launch time.
+    // or stale DISPLAY across desktop restarts, causing AWTError (:0). Resolve live X11 settings at launch time.
     tasks.withType<JavaExec>().configureEach {
         doFirst {
+            val runtimeDirPath = environment["XDG_RUNTIME_DIR"]?.toString()
+                ?: System.getenv("XDG_RUNTIME_DIR")
+            val runtimeDir = runtimeDirPath?.let { File(it) }?.takeIf { it.isDirectory }
+                ?: File("/run/user").listFiles { d -> d.isDirectory && d.canWrite() }?.firstOrNull()
+            val liveXauth = runtimeDir
+                ?.listFiles { f -> f.isFile && f.name.startsWith("xauth_") && f.canRead() }
+                ?.maxByOrNull { it.lastModified() }
+                ?: File(System.getProperty("user.home"), ".Xauthority").takeIf { it.isFile && it.canRead() }
+
             val currentXauth = (environment["XAUTHORITY"]?.toString() ?: System.getenv("XAUTHORITY"))
                 ?.takeIf { it.isNotBlank() }
-            if (currentXauth == null || !File(currentXauth).canRead()) {
-                val runtimeDirPath = environment["XDG_RUNTIME_DIR"]?.toString()
-                    ?: System.getenv("XDG_RUNTIME_DIR")
-                val runtimeDir = runtimeDirPath?.let { File(it) }?.takeIf { it.isDirectory }
-                    ?: File("/run/user").listFiles { d -> d.isDirectory && d.canWrite() }?.firstOrNull()
-                val liveXauth = runtimeDir
-                    ?.listFiles { f -> f.isFile && f.name.startsWith("xauth_") && f.canRead() }
-                    ?.maxByOrNull { it.lastModified() }
-                    ?: File(System.getProperty("user.home"), ".Xauthority").takeIf { it.isFile && it.canRead() }
-                if (liveXauth != null) {
-                    environment("XAUTHORITY", liveXauth.absolutePath)
-                }
+            val currentXauthFile = currentXauth?.let { File(it) }
+            val shouldReplaceXauth = currentXauthFile == null ||
+                !currentXauthFile.canRead() ||
+                (liveXauth != null &&
+                    liveXauth.absolutePath != currentXauthFile.absolutePath &&
+                    liveXauth.lastModified() > currentXauthFile.lastModified())
+            if (shouldReplaceXauth && liveXauth != null) {
+                environment("XAUTHORITY", liveXauth.absolutePath)
             }
+
             val currentDisplay = (environment["DISPLAY"]?.toString() ?: System.getenv("DISPLAY"))
                 ?.takeIf { it.isNotBlank() }
-            if (currentDisplay == null) {
+            val localDisplayNum = currentDisplay
+                ?.let { Regex("^:(\\d+)(?:\\.\\d+)?$").matchEntire(it)?.groupValues?.get(1) }
+            val localSocketMissing = localDisplayNum != null &&
+                !File("/tmp/.X11-unix/X$localDisplayNum").exists()
+            if (currentDisplay == null || localSocketMissing) {
                 val x11Dir = File("/tmp/.X11-unix")
                 val socket = x11Dir.listFiles { f -> f.name.startsWith("X") && f.name.drop(1).all(Char::isDigit) }
                     ?.minByOrNull { it.name.drop(1).toInt() }

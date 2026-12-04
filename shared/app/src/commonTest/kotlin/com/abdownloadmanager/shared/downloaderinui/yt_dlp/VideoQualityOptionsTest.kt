@@ -497,4 +497,38 @@ class VideoQualityOptionsTest {
 
         assertEquals(listOf("best", "1080p60-h264"), options.map { it.id })
     }
+
+    @Test
+    fun hlsOnlySitesExposeResolutionsAndAudioWhenNoProgressiveStreamsExist() {
+        val formats = listOf(
+            format("1080p", height = 1080, fps = 60.0, vcodec = "avc1.64002a", acodec = "mp4a.40.2", protocol = "m3u8_native", tbr = 4500),
+            format("720p", height = 720, fps = 30.0, vcodec = "avc1.4d401f", acodec = "mp4a.40.2", protocol = "m3u8_native", tbr = 2200),
+            format("audio", height = 0, fps = null, vcodec = "none", acodec = "mp4a.40.2", protocol = "m3u8_native", tbr = 128),
+        )
+
+        val options = VideoQualityOptions.getAvailableQualities(formats)
+
+        assertTrue(options.any { it.id.startsWith("1080p") }, "got ${options.map { it.id }}")
+        assertTrue(options.any { it.id.startsWith("720p") }, "got ${options.map { it.id }}")
+        assertTrue(options.any { it.id == "audio" }, "audio option missing in ${options.map { it.id }}")
+    }
+
+    @Test
+    fun matchSelectionHonorsRequestedResolutionIdOrAudioFromExtension() {
+        val options = VideoQualityOptions.getAvailableQualities(youtube4k60Formats())
+
+        val matched720 = VideoQualityOptions.matchSelection(
+            qualities = options,
+            requestedQualityId = "720p",
+            requestedFormatId = "bv*[height<=720]+ba/b",
+        )
+        assertEquals("720p60-h264", matched720?.id)
+
+        val matchedAudio = VideoQualityOptions.matchSelection(
+            qualities = options,
+            requestedQualityId = "audio",
+            requestedFormatId = "ba/b",
+        )
+        assertEquals("audio", matchedAudio?.id)
+    }
 }
