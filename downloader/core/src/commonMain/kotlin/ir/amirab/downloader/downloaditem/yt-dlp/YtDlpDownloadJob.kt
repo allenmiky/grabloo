@@ -10,6 +10,7 @@ import ir.amirab.downloader.downloaditem.DownloadJobStatus
 import ir.amirab.downloader.downloaditem.DownloadStatus
 import ir.amirab.downloader.downloaditem.IDownloadItem
 import ir.amirab.downloader.exception.DownloadValidationException
+import ir.amirab.downloader.exception.FileChangedException
 import ir.amirab.downloader.exception.TooManyErrorException
 import ir.amirab.downloader.utils.ExceptionUtils
 import ir.amirab.downloader.utils.FileNameUtil
@@ -28,7 +29,6 @@ import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import ir.amirab.downloader.connection.HttpDownloaderClient
-import ir.amirab.downloader.connection.proxy.ProxyType
 import ir.amirab.downloader.downloaditem.hls.HLSDownloadItem
 import ir.amirab.downloader.downloaditem.hls.HLSDownloadJob
 import ir.amirab.downloader.downloaditem.http.HttpDownloadItem
@@ -91,17 +91,7 @@ class YtDlpDownloadJob(
     private val binDir: File = Binaries.getBinDir(downloadManager.downloadDataFolder)
 
     /** Egress proxy captured from the browser, in yt-dlp's URL syntax. */
-    private val browserProxyUrl: String? = downloadItem.browserProxy?.let { proxy ->
-        val scheme = if (proxy.type == ProxyType.SOCKS) "socks5" else "http"
-        val user = proxy.username?.takeIf { it.isNotBlank() }
-        val auth = if (user != null) {
-            val pass = java.net.URLEncoder.encode(proxy.password.orEmpty(), "UTF-8")
-            "${java.net.URLEncoder.encode(user, "UTF-8")}:$pass@"
-        } else {
-            ""
-        }
-        "$scheme://$auth${proxy.host}:${proxy.port}"
-    }
+    private val browserProxyUrl: String? = downloadItem.browserProxy?.toYtDlpProxyUrl()
 
     @Volatile
     private var destination: SimpleDownloadDestination? = null
@@ -296,7 +286,16 @@ class YtDlpDownloadJob(
         // yt-dlp is only the extractor here. All media bytes must be fetched by
         // Grabbo's HTTP or HLS download jobs; never silently hand the transfer
         // back to yt-dlp when extraction or an engine download fails.
-        val directSuccess = tryDirectStreamDownload(requestedOutput)
+        val directSuccess = try {
+            tryDirectStreamDownload(requestedOutput)
+        } catch (e: FileChangedException.GotAWebPage) {
+            // The CDN URL we got from the extractor now serves an HTML page: the signed
+            // URL expired, the egress IP changed, or the CDN redirected to a captcha.
+            // Drop the cached extraction and retry once with freshly signed URLs.
+            cachedVideoInfo = null
+            cachedVideoInfoTime = 0L
+            tryDirectStreamDownload(requestedOutput)
+        }
         if (!directSuccess) {
             throw IOException(
                 "Grabbo's download engine cannot handle the extracted stream. " +
@@ -638,9 +637,17 @@ class YtDlpDownloadJob(
             name = outputFile.name,
             link = streamUrl,
             dateAdded = downloadItem.dateAdded,
-            headers = format.httpHeaders + (downloadItem.headers ?: emptyMap()),
+            headers = YtDlpStreamHeaders.forHttpStream(
+                streamUrl = streamUrl,
+                pageUrl = normalizeYtDlpLink(downloadItem.link),
+                formatHeaders = format.httpHeaders,
+                pageHeaders = downloadItem.headers,
+                ytCookies = downloadItem.ytCookies,
+            ),
             preferredConnectionCount = downloadItem.preferredConnectionCount,
             speedLimit = downloadItem.speedLimit,
+            browserProxy = downloadItem.browserProxy,
+            userAgent = downloadItem.userAgent,
         )
 
         val job = HLSDownloadJob(
@@ -655,7 +662,13 @@ class YtDlpDownloadJob(
         try {
             job.boot()
             job.downloadItem.link = streamUrl
-            job.downloadItem.headers = format.httpHeaders + (downloadItem.headers ?: emptyMap())
+            job.downloadItem.headers = YtDlpStreamHeaders.forHttpStream(
+                streamUrl = streamUrl,
+                pageUrl = normalizeYtDlpLink(downloadItem.link),
+                formatHeaders = format.httpHeaders,
+                pageHeaders = downloadItem.headers,
+                ytCookies = downloadItem.ytCookies,
+            )
 
             coroutineScope {
                 val partsSync = launch {
@@ -710,9 +723,17 @@ class YtDlpDownloadJob(
             folder = outputFile.parentFile?.absolutePath ?: downloadItem.folder,
             name = outputFile.name,
             link = streamUrl,
-            headers = format.httpHeaders + (downloadItem.headers ?: emptyMap()),
+            headers = YtDlpStreamHeaders.forHttpStream(
+                streamUrl = streamUrl,
+                pageUrl = normalizeYtDlpLink(downloadItem.link),
+                formatHeaders = format.httpHeaders,
+                pageHeaders = downloadItem.headers,
+                ytCookies = downloadItem.ytCookies,
+            ),
             preferredConnectionCount = downloadItem.preferredConnectionCount,
             speedLimit = downloadItem.speedLimit,
+            browserProxy = downloadItem.browserProxy,
+            userAgent = downloadItem.userAgent,
         )
 
         val job = HttpDownloadJob(
@@ -730,7 +751,13 @@ class YtDlpDownloadJob(
             // to a live (non-expired) URL.  This is the core of URL-expiry resume support.
             job.boot()
             job.downloadItem.link = streamUrl
-            job.downloadItem.headers = format.httpHeaders + (downloadItem.headers ?: emptyMap())
+            job.downloadItem.headers = YtDlpStreamHeaders.forHttpStream(
+                streamUrl = streamUrl,
+                pageUrl = normalizeYtDlpLink(downloadItem.link),
+                formatHeaders = format.httpHeaders,
+                pageHeaders = downloadItem.headers,
+                ytCookies = downloadItem.ytCookies,
+            )
 
             coroutineScope {
                 val partsSync = launch {
@@ -799,6 +826,7 @@ class YtDlpDownloadJob(
                 resolvedPathOutput = resolvedPathOutput,
                 ytCookies = downloadItem.ytCookies,
                 headers = downloadItem.headers.withUserAgent(downloadItem.userAgent),
+                proxy = browserProxyUrl,
                 onProgress = { progress ->
                     if (!reportedResumed) {
                         // the first progress line means bytes are actually moving, which is what

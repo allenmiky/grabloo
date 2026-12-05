@@ -13,6 +13,7 @@ import com.abdownloadmanager.shared.ui.widget.menu.custom.MenuDisabledItemBehavi
 import com.abdownloadmanager.shared.ui.widget.menu.custom.ShowOptionsInPopup
 import ir.amirab.util.compose.action.MenuItem
 import androidx.compose.foundation.*
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.draganddrop.dragAndDropSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
@@ -25,13 +26,14 @@ import androidx.compose.ui.draganddrop.DragAndDropTransferData
 import androidx.compose.ui.draganddrop.DragAndDropTransferable
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.*
 import androidx.compose.ui.input.pointer.*
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.abdownloadmanager.shared.util.ui.icon.MyIcons
-import com.abdownloadmanager.shared.util.ui.widget.MyIcon
 import com.abdownloadmanager.desktop.pages.home.DownloadItemTransferable
 import com.abdownloadmanager.resources.Res
 import com.abdownloadmanager.shared.ui.widget.table.customtable.CellSize
@@ -139,233 +141,289 @@ fun DownloadList(
                 list = downloadList,
                 modifier = Modifier
                     .fillMaxSize()
-                .onKeyEvent {
-                    if (it.key == Key.A && isCtrlPressed(windowInfo)) {
-                        changeAllSelection(true)
-                        true
-                    } else {
-                        false
+                    .onKeyEvent {
+                        if (it.key == Key.A && isCtrlPressed(windowInfo)) {
+                            changeAllSelection(true)
+                            true
+                        } else {
+                            false
+                        }
                     }
-                }
-                .onKeyEvent {
-                    if (it.key == Key.Escape) {
-                        changeAllSelection(false)
-                        true
-                    } else {
-                        false
+                    .onKeyEvent {
+                        if (it.key == Key.Escape) {
+                            changeAllSelection(false)
+                            true
+                        } else {
+                            false
+                        }
                     }
-                }
-                .clickable(
-                    indication = null,
-                    interactionSource = tableInteractionSource,
-                    onClick = {
-                        //deselect all on click empty area
-                        changeAllSelection(false)
-                    },
-                ),
-            drawOnEmpty = {
-                WithContentAlpha(0.75f) {
-                    Text(myStringResource(Res.string.list_is_empty), Modifier.align(Alignment.Center))
-                }
-            },
-            wrapHeader = {
-                MyStyledTableHeader(itemHorizontalPadding = itemHorizontalPadding, content = it)
-            },
-            wrapItem = { index, item, rowContent ->
-                val isSelected = selectionList.contains(item.id)
-                var shouldWaitForSecondClick by remember {
-                    mutableStateOf(false)
-                }
-                LaunchedEffect(shouldWaitForSecondClick) {
-                    delay(DOUBLE_CLICK_DELAY.milliseconds)
-                    if (shouldWaitForSecondClick) {
-                        shouldWaitForSecondClick = false
-                    }
-                }
-                val itemInteractionSource = remember { MutableInteractionSource() }
-                CompositionLocalProvider(
-                    LocalDownloadItemProperties provides DownloadItemProperties(
-                        isSelected,
-                        item,
+                    .clickable(
+                        indication = null,
+                        interactionSource = tableInteractionSource,
+                        onClick = {
+                            //deselect all on click empty area
+                            changeAllSelection(false)
+                        },
                     ),
-                    LocalContentColor provides if (isSelected) {
-                        myColors.selectedRowText
-                    } else {
-                        LocalContentColor.current
-                    },
-                ) {
-                    val windowInfo = LocalWindowInfo.current
-                    WithContentAlpha(1f) {
-                        val shape = myShapes.defaultRounded
-                        Box(
-                            Modifier
-                                .widthIn(min = getTableSize().visibleWidth)
-                                .ifThen(isSelected) {
-                                    dragAndDropSource(
-                                        drawDragDecoration = {},
-                                        transferData = {
-                                            val selectedDownloads = listToBeDragged
-                                            if (selectedDownloads.isEmpty() || !isSelected) {
-                                                return@dragAndDropSource null
-                                            }
-                                            val shiftPressed = isShiftPressed(windowInfo)
-                                            val supportedActions = listOf(
-                                                if (shiftPressed) {
-                                                    DragAndDropTransferAction.Move
-                                                } else {
-                                                    DragAndDropTransferAction.Copy
+                drawOnEmpty = {
+                    Column(
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .padding(24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        EmptyDownloadsIcon()
+                        Spacer(Modifier.height(4.dp))
+                        Text(
+                            text = myStringResource(Res.string.list_is_empty),
+                            color = LocalContentColor.current.copy(alpha = 0.85f),
+                            fontSize = 15.sp,
+                        )
+                        Text(
+                            text = "Click Add URL to start downloading",
+                            color = myColors.dimText,
+                            fontSize = 12.sp,
+                        )
+                    }
+                },
+                wrapHeader = {
+                    MyStyledTableHeader(itemHorizontalPadding = itemHorizontalPadding, content = it)
+                },
+                wrapItem = { index, item, rowContent ->
+                    val isSelected = selectionList.contains(item.id)
+                    var shouldWaitForSecondClick by remember {
+                        mutableStateOf(false)
+                    }
+                    LaunchedEffect(shouldWaitForSecondClick) {
+                        delay(DOUBLE_CLICK_DELAY.milliseconds)
+                        if (shouldWaitForSecondClick) {
+                            shouldWaitForSecondClick = false
+                        }
+                    }
+                    val itemInteractionSource = remember { MutableInteractionSource() }
+                    CompositionLocalProvider(
+                        LocalDownloadItemProperties provides DownloadItemProperties(
+                            isSelected,
+                            item,
+                        ),
+                        LocalContentColor provides if (isSelected) {
+                            myColors.selectedRowText
+                        } else {
+                            LocalContentColor.current
+                        },
+                    ) {
+                        val windowInfo = LocalWindowInfo.current
+                        WithContentAlpha(1f) {
+                            val shape = myShapes.defaultRounded
+                            Box(
+                                Modifier
+                                    .widthIn(min = getTableSize().visibleWidth)
+                                    .ifThen(isSelected) {
+                                        dragAndDropSource(
+                                            drawDragDecoration = {},
+                                            transferData = {
+                                                val selectedDownloads = listToBeDragged
+                                                if (selectedDownloads.isEmpty() || !isSelected) {
+                                                    return@dragAndDropSource null
                                                 }
-                                            )
-                                            DragAndDropTransferData(
-                                                transferable = DragAndDropTransferable(
-                                                    DownloadItemTransferable(selectedDownloads)
-                                                ),
-                                                supportedActions = supportedActions,
-                                            )
-                                        }
-                                    )
-                                }
-                                .onClick(
-                                    interactionSource = itemInteractionSource
-                                ) {
-                                    if (shouldWaitForSecondClick) {
-                                        onRequestOpenDownload(item.id)
-                                        shouldWaitForSecondClick = false
-                                    } else {
-                                        if (isCtrlPressed(windowInfo)) {
-                                            onItemSelectionChange(item.id, !isSelected)
+                                                val shiftPressed = isShiftPressed(windowInfo)
+                                                val supportedActions = listOf(
+                                                    if (shiftPressed) {
+                                                        DragAndDropTransferAction.Move
+                                                    } else {
+                                                        DragAndDropTransferAction.Copy
+                                                    }
+                                                )
+                                                DragAndDropTransferData(
+                                                    transferable = DragAndDropTransferable(
+                                                        DownloadItemTransferable(selectedDownloads)
+                                                    ),
+                                                    supportedActions = supportedActions,
+                                                )
+                                            }
+                                        )
+                                    }
+                                    .onClick(
+                                        interactionSource = itemInteractionSource
+                                    ) {
+                                        if (shouldWaitForSecondClick) {
+                                            onRequestOpenDownload(item.id)
+                                            shouldWaitForSecondClick = false
                                         } else {
-                                            changeAllSelection(false)
-                                            onItemSelectionChange(item.id, true)
-                                            shouldWaitForSecondClick = true
+                                            if (isCtrlPressed(windowInfo)) {
+                                                onItemSelectionChange(item.id, !isSelected)
+                                            } else {
+                                                changeAllSelection(false)
+                                                onItemSelectionChange(item.id, true)
+                                                shouldWaitForSecondClick = true
+                                            }
                                         }
                                     }
-                                }
-                                .onClick(
-                                    matcher = PointerMatcher.mouse(PointerButton.Secondary),
-                                ) {
-                                    onRequestOpenOption(item)
-                                }
-                                .onClick(
-                                    enabled = lastSelectedId != null,
-                                    keyboardModifiers = {
-                                        this.isShiftPressed
+                                    .onClick(
+                                        matcher = PointerMatcher.mouse(PointerButton.Secondary),
+                                    ) {
+                                        onRequestOpenOption(item)
                                     }
-                                ) {
+                                    .onClick(
+                                        enabled = lastSelectedId != null,
+                                        keyboardModifiers = {
+                                            this.isShiftPressed
+                                        }
+                                    ) {
+                                        val lastSelected = lastSelectedId ?: return@onClick
+                                        val currentId = item.id
 
-                                    val lastSelected = lastSelectedId ?: return@onClick
-                                    val currentId = item.id
-
-                                    val ids = tableState.getARangeOfItems(
-                                        list = downloadList,
-                                        id = { it.id },
-                                        fromItem = lastSelected,
-                                        toItem = currentId,
+                                        val ids = tableState.getARangeOfItems(
+                                            list = downloadList,
+                                            id = { it.id },
+                                            fromItem = lastSelected,
+                                            toItem = currentId,
+                                        )
+                                        newSelection(ids, true)
+                                    }
+                                    .padding(vertical = 1.dp)
+                                    .clip(shape)
+                                    .indication(
+                                        interactionSource = itemInteractionSource,
+                                        indication = LocalIndication.current
                                     )
-                                    newSelection(ids, true)
-                                }
-                                .padding(vertical = 1.dp)
-                                .clip(shape)
-                                .indication(
-                                    interactionSource = itemInteractionSource,
-                                    indication = LocalIndication.current
-                                )
-                                .hoverable(itemInteractionSource)
-                                .focusable(
-                                    interactionSource = itemInteractionSource
-                                )
-                                .let {
-                                    if (isSelected) {
-                                        if (myColors.isAeroTheme) {
-                                            it.aeroSelectedRow(myColors)
+                                    .hoverable(itemInteractionSource)
+                                    .focusable(
+                                        interactionSource = itemInteractionSource
+                                    )
+                                    .let {
+                                        if (isSelected) {
+                                            if (myColors.isAeroTheme) {
+                                                it.aeroSelectedRow(myColors)
+                                            } else {
+                                                it.border(1.dp, myColors.primary.copy(alpha = 0.55f), shape)
+                                                    .background(myColors.selectedRow)
+                                            }
                                         } else {
-                                            it.border(1.dp, myColors.primary.copy(alpha = 0.55f), shape)
-                                                .background(myColors.selectedRow)
+                                            it.border(1.dp, Color.Transparent)
+                                                .background(if (index % 2 == 1) myColors.alternateRow else Color.Transparent)
                                         }
-                                    } else {
-                                        it.border(1.dp, Color.Transparent)
-                                            .background(if (index % 2 == 1) myColors.alternateRow else Color.Transparent)
                                     }
-                                }
-                                .heightIn(min = 26.dp)
-                                .padding(vertical = 2.dp, horizontal = itemHorizontalPadding)
-                        ) {
-                            rowContent()
+                                    .heightIn(min = 26.dp)
+                                    .padding(vertical = 2.dp, horizontal = itemHorizontalPadding)
+                            ) {
+                                rowContent()
+                            }
                         }
                     }
                 }
-            }
-        ) { cell, item ->
-            when (cell) {
-                DownloadListCells.Check -> {
-                    CheckCell(
-                        onCheckedChange = { downloadId, isChecked ->
-                            val currentSelection = selectionList.find {
-                                downloadId == it
-                            }?.let { true } ?: false
-                            onItemSelectionChange(downloadId, !currentSelection)
-                        },
-                        dItemState = item
-                    )
-                }
+            ) { cell, item ->
+                when (cell) {
+                    DownloadListCells.Check -> {
+                        CheckCell(
+                            onCheckedChange = { downloadId, isChecked ->
+                                val currentSelection = selectionList.find {
+                                    downloadId == it
+                                }?.let { true } ?: false
+                                onItemSelectionChange(downloadId, !currentSelection)
+                            },
+                            dItemState = item
+                        )
+                    }
 
-                DownloadListCells.Name -> {
-                    NameCell(
-                        itemState = item,
-                        category = categoryManager.rememberCategoryOf(item.id),
-                        fileIconProvider = fileIconProvider,
-                    )
-                }
+                    DownloadListCells.Name -> {
+                        NameCell(
+                            itemState = item,
+                            category = categoryManager.rememberCategoryOf(item.id),
+                            fileIconProvider = fileIconProvider,
+                        )
+                    }
 
-                DownloadListCells.DateAdded -> {
-                    DateAddedCell(item)
-                }
+                    DownloadListCells.DateAdded -> {
+                        DateAddedCell(item)
+                    }
 
-                DownloadListCells.Size -> {
-                    SizeCell(item)
-                }
+                    DownloadListCells.Size -> {
+                        SizeCell(item)
+                    }
 
-                DownloadListCells.Speed -> {
-                    SpeedCell(item)
-                }
+                    DownloadListCells.Speed -> {
+                        SpeedCell(item)
+                    }
 
-                DownloadListCells.Status -> {
-                    val reason = failedDownloadReasons[item.id]
-                    StatusCell(item, reason)
-                }
+                    DownloadListCells.Status -> {
+                        val reason = failedDownloadReasons[item.id]
+                        StatusCell(item, reason)
+                    }
 
-                DownloadListCells.TimeLeft -> {
-                    TimeLeftCell(item)
-                }
-            }
-        }
-        if (downloadList.isEmpty()) {
-            Box(
-                Modifier
-                    .fillMaxSize()
-                    .padding(top = 40.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.Center
-                ) {
-                    MyIcon(
-                        icon = MyIcons.appIcon,
-                        contentDescription = null,
-                        tint = myColors.primary.copy(alpha = 0.35f),
-                        modifier = Modifier.size(130.dp)
-                    )
-                    Spacer(Modifier.height(16.dp))
-                    Text(
-                        text = "No downloads here. Click Add URL to start.",
-                        color = myColors.dimText,
-                        fontSize = 12.sp,
-                    )
+                    DownloadListCells.TimeLeft -> {
+                        TimeLeftCell(item)
+                    }
                 }
             }
         }
     }
+}
+
+/** A clean, theme-aware 2D download mark for the empty state. */
+@Composable
+private fun EmptyDownloadsIcon() {
+    val accent = myColors.primary
+    val muted = myColors.dimText
+    Canvas(Modifier.size(104.dp)) {
+        val w = size.width
+        val h = size.height
+        val stroke = w * 0.048f
+
+        // Soft outer & inner ring
+        drawCircle(color = accent.copy(alpha = 0.08f), radius = w * 0.48f)
+        drawCircle(
+            color = accent.copy(alpha = 0.22f),
+            radius = w * 0.42f,
+            style = Stroke(width = stroke * 0.55f)
+        )
+
+        // Download arrow
+        drawLine(
+            color = accent,
+            start = Offset(w * 0.5f, h * 0.24f),
+            end = Offset(w * 0.5f, h * 0.56f),
+            strokeWidth = stroke * 1.25f,
+            cap = StrokeCap.Round
+        )
+        drawLine(
+            color = accent,
+            start = Offset(w * 0.36f, h * 0.44f),
+            end = Offset(w * 0.5f, h * 0.58f),
+            strokeWidth = stroke * 1.25f,
+            cap = StrokeCap.Round
+        )
+        drawLine(
+            color = accent,
+            start = Offset(w * 0.64f, h * 0.44f),
+            end = Offset(w * 0.5f, h * 0.58f),
+            strokeWidth = stroke * 1.25f,
+            cap = StrokeCap.Round
+        )
+
+        // Clean tray
+        drawLine(
+            color = muted.copy(alpha = 0.75f),
+            start = Offset(w * 0.28f, h * 0.62f),
+            end = Offset(w * 0.28f, h * 0.72f),
+            strokeWidth = stroke,
+            cap = StrokeCap.Round
+        )
+        drawLine(
+            color = muted.copy(alpha = 0.75f),
+            start = Offset(w * 0.28f, h * 0.72f),
+            end = Offset(w * 0.72f, h * 0.72f),
+            strokeWidth = stroke,
+            cap = StrokeCap.Round
+        )
+        drawLine(
+            color = muted.copy(alpha = 0.75f),
+            start = Offset(w * 0.72f, h * 0.72f),
+            end = Offset(w * 0.72f, h * 0.62f),
+            strokeWidth = stroke,
+            cap = StrokeCap.Round
+        )
     }
 }
 

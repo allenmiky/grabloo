@@ -666,7 +666,11 @@ class HttpDownloadJob(
                 // if download was not a webpage and now this is a webpage
                 // it means maybe user have to change its download link
                 // we should not restart download here!
-                throw FileChangedException.GotAWebPage()
+                throw FileChangedException.GotAWebPage(
+                    url = response.requestUrl,
+                    statusCode = response.statusCode,
+                    contentType = response.responseHeaders["content-type"],
+                )
             }
         }
         val totalLength = response.totalLength

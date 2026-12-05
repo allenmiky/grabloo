@@ -6,6 +6,7 @@ import com.abdownloadmanager.shared.util.FilenameFixer
 import ir.amirab.downloader.downloaditem.yt_dlp.YtDlpCli
 import ir.amirab.downloader.downloaditem.yt_dlp.YtDlpDownloadCredentials
 import ir.amirab.downloader.downloaditem.yt_dlp.YtDlpFormat
+import ir.amirab.downloader.downloaditem.yt_dlp.toYtDlpProxyUrl
 import ir.amirab.downloader.utils.FileNameUtil
 import ir.amirab.util.HttpUrlUtils
 import ir.amirab.util.binarymanager.Binaries
@@ -79,6 +80,7 @@ class YtDlpLinkChecker(
             formatSelector = credentials.selectedFormatId,
             ytCookies = credentials.ytCookies,
             headers = credentials.headers.withUserAgent(credentials.userAgent),
+            proxy = credentials.browserProxy?.toYtDlpProxyUrl(),
         ).toResponseInfo()
     }
 
@@ -88,6 +90,7 @@ class YtDlpLinkChecker(
             link = credentials.value.link,
             ytCookies = credentials.value.ytCookies,
             headers = credentials.value.headers.withUserAgent(credentials.value.userAgent),
+            proxy = credentials.value.browserProxy?.toYtDlpProxyUrl(),
         )
     }
 

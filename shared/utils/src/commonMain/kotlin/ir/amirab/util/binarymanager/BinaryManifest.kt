@@ -82,7 +82,7 @@ data class BinaryManifestEntry(
  *    sizes/hashes from the `checksums.sha256` asset of that same tag.
  */
 object BinaryManifest {
-    const val YT_DLP_VERSION = "2026.08.19"
+    const val YT_DLP_VERSION = "2026.11.23"
     const val FFMPEG_JVS_VERSION = "6.0.1"
     const val FFMPEG_BTBN_TAG = "autobuild-2026-09-27-13-04"
     private const val FFMPEG_BTBN_BUILD = "N-126905-gb87602a63a"
@@ -137,9 +137,9 @@ object BinaryManifest {
 
     /** sha256 of `yt-dlp_*` assets of release [YT_DLP_VERSION] (from the release SHA2-256SUMS) */
     private fun ytDlpSha256(target: BinaryTarget): String = when (target.os) {
-        BinaryOs.Linux -> "58162f9bfdc27458ea47bfcb311cf47028f17d8154a8bf7d689861d46399230a"
-        BinaryOs.Windows -> "66674953fe251b89f4d08c5f0e35e0728679bd67ab3d7d05c0562af101dd3e7a"
-        BinaryOs.MacOS -> "0f192b7ec147ab6288885d6351d9ab67367640029b4377576ef46dd79cf7b202"
+        BinaryOs.Linux -> "249ddb058234276bc449b9cd9492aad9f133bda5923c61a9e39983ae114ef17d"
+        BinaryOs.Windows -> "622ed48023cac1daa52a3bf3a6ac38f03514de214b5f0fa069389fd0f6d17e5c"
+        BinaryOs.MacOS -> "57654854886d0398a798895aadf5173e2749fbb5e249b9f3728022ab376e11fb"
     }
 
     /** sha256 of the `johnvansickle` `old-releases` archives, computed locally (no upstream checksums) */
@@ -203,9 +203,9 @@ object BinaryManifest {
     }
 
     private fun ytDlpSize(target: BinaryTarget): Long = when (target.os) {
-        BinaryOs.Linux -> 40_446_224L
-        BinaryOs.Windows -> 17_840_399L
-        BinaryOs.MacOS -> 37_146_048L
+        BinaryOs.Linux -> 41_184_064L
+        BinaryOs.Windows -> 23_627_865L
+        BinaryOs.MacOS -> 37_478_576L
     }
 
     /**

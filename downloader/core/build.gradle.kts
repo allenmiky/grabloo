@@ -26,6 +26,9 @@ kotlin {
                 api("org.libtorrent4j:libtorrent4j:2.1.0-35")
             }
         }
+        commonTest.dependencies {
+            implementation(kotlin("test"))
+        }
         val desktopMain by getting {
             dependencies {
                 implementation("org.libtorrent4j:libtorrent4j-linux:2.1.0-35")

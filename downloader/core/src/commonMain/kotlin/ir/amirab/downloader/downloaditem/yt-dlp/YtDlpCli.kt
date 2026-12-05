@@ -80,6 +80,8 @@ object YtDlpCli {
         "--no-playlist",
         "--js-runtimes",
         "node",
+        "--add-headers",
+        "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
     )
 
     /**
@@ -248,13 +250,14 @@ object YtDlpCli {
         proxy: String? = null,
     ): YtDlpVideoInfo {
         requireBinary(binaryPath)
-        val root = runWithCookieStrategy(link, ytCookies, headers) { cookieArgs, attemptHeaders ->
+        val normalizedLink = normalizeYtDlpLink(link)
+        val root = runWithCookieStrategy(normalizedLink, ytCookies, headers) { cookieArgs, attemptHeaders ->
             runToJson(
                 binaryPath = binaryPath,
                 args = baseArgs + youtubeExtractorArgs + cookieArgs + getHeaderArgs(attemptHeaders) + getProxyArgs(proxy) + buildList {
                     add("--dump-single-json")
                     addFormatSelector(formatSelector)
-                    add(link)
+                    add(normalizedLink)
                 }
             )
         }
@@ -313,10 +316,11 @@ object YtDlpCli {
         proxy: String? = null,
     ): List<YtDlpFormat> {
         requireBinary(binaryPath)
-        val root = runWithCookieStrategy(link, ytCookies, headers) { cookieArgs, attemptHeaders ->
+        val normalizedLink = normalizeYtDlpLink(link)
+        val root = runWithCookieStrategy(normalizedLink, ytCookies, headers) { cookieArgs, attemptHeaders ->
             runToJson(
                 binaryPath = binaryPath,
-                args = baseArgs + youtubeExtractorArgs + cookieArgs + getHeaderArgs(attemptHeaders) + getProxyArgs(proxy) + listOf("--dump-single-json", link)
+                args = baseArgs + youtubeExtractorArgs + cookieArgs + getHeaderArgs(attemptHeaders) + getProxyArgs(proxy) + listOf("--dump-single-json", normalizedLink)
             )
         }
         return root["formats"]
@@ -344,7 +348,8 @@ object YtDlpCli {
         onLogLine: (YtDlpLogLine) -> Unit = {},
     ): File? {
         requireBinary(binaryPath)
-        return runWithCookieStrategy(link, ytCookies, headers) { cookieArgs, attemptHeaders ->
+        val normalizedLink = normalizeYtDlpLink(link)
+        return runWithCookieStrategy(normalizedLink, ytCookies, headers) { cookieArgs, attemptHeaders ->
             withContext(Dispatchers.IO) {
                 val command = buildList {
                     add(binaryPath)
@@ -371,7 +376,7 @@ object YtDlpCli {
                         add("after_move:filepath")
                         add(resolvedPathOutput.absolutePath)
                     }
-                    add(link)
+                    add(normalizedLink)
                 }
                 val process = ProcessBuilder(*command.toTypedArray())
                     .withoutJPackageEnvVariable()

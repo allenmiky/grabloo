@@ -27,6 +27,7 @@ import ir.amirab.downloader.downloaditem.http.HttpDownloadCredentials
 import ir.amirab.downloader.downloaditem.yt_dlp.YtDlpCli
 import ir.amirab.downloader.downloaditem.yt_dlp.YtDlpDownloadCredentials
 import ir.amirab.downloader.downloaditem.yt_dlp.YtDlpFormat
+import ir.amirab.downloader.downloaditem.yt_dlp.toYtDlpProxyUrl
 import ir.amirab.downloader.queue.QueueManager
 import ir.amirab.downloader.utils.OnDuplicateStrategy
 import okio.Buffer
@@ -79,10 +80,7 @@ class IntegrationHandlerImp : IntegrationHandler, KoinComponent {
                 link = link,
                 ytCookies = request.ytCookies,
                 headers = request.headers,
-                proxy = downloaderProxy?.let { p ->
-                    val scheme = if (p.type == ProxyType.SOCKS) "socks5" else "http"
-                    "$scheme://${p.host}:${p.port}"
-                },
+                proxy = downloaderProxy?.toYtDlpProxyUrl(),
             )
         }.getOrNull() ?: return ProbeQualitiesResponse()
 

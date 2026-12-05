@@ -21,7 +21,23 @@ sealed class FileChangedException(msg: String) : DownloadValidationException(msg
         "File content changed since last download! last time was $oldETag now it's $newETag"
     )
 
-    class GotAWebPage : FileChangedException(
-        "link is a webpage"
+    class GotAWebPage(
+        val url: String? = null,
+        val statusCode: Int? = null,
+        val contentType: String? = null,
+    ) : FileChangedException(
+        buildString {
+            append("link is a webpage")
+            val details = buildList {
+                if (!url.isNullOrBlank()) add("url=$url")
+                if (statusCode != null) add("status=$statusCode")
+                if (!contentType.isNullOrBlank()) add("content-type=$contentType")
+            }
+            if (details.isNotEmpty()) {
+                append(" (")
+                append(details.joinToString(", "))
+                append(")")
+            }
+        }
     )
 }

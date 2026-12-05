@@ -16,16 +16,16 @@ data class YtDlpVideoInfo(
     fun asFileSize(): Long = fileSize?.takeIf { it > 0 } ?: IDownloadItem.LENGTH_UNKNOWN
 
     val hasDirectMediaStreams: Boolean
-        get() = (requestedFormats.isNotEmpty() && requestedFormats.all { it.url != null && it.isEngineSupported })
-            || (directUrl != null)
+        get() = requestedFormats.isNotEmpty() &&
+            requestedFormats.all { it.url != null && it.isEngineSupported }
 
     val videoStream: YtDlpFormat?
-        get() = requestedFormats.firstOrNull { it.hasVideo }
+        get() = requestedFormats.firstOrNull { it.hasVideo && it.isEngineSupported }
 
     val audioStream: YtDlpFormat?
-        get() = requestedFormats.firstOrNull { it.hasAudio && !it.hasVideo }
-            ?: requestedFormats.firstOrNull { it.hasAudio && it != videoStream }
-            ?: requestedFormats.firstOrNull { !it.hasVideo && it != videoStream }
+        get() = requestedFormats.firstOrNull { it.hasAudio && !it.hasVideo && it.isEngineSupported }
+            ?: requestedFormats.firstOrNull { it.hasAudio && it != videoStream && it.isEngineSupported }
+            ?: requestedFormats.firstOrNull { !it.hasVideo && it != videoStream && it.isEngineSupported }
 }
 
 data class YtDlpFormat(
@@ -76,8 +76,18 @@ data class YtDlpFormat(
     val isHls: Boolean
         get() = protocol == "m3u8" || protocol == "m3u8_native"
 
+    /**
+     * The generic extractor returns the page itself as a "format" with `ext=html`
+     * (for example Bilibili's `player.html`). That must never be handed to the
+     * download engine as if it were media.
+     */
+    val isWebPage: Boolean
+        get() = extension.equals("html", true) ||
+            extension.equals("htm", true) ||
+            protocol.equals("html", true)
+
     val isEngineSupported: Boolean
-        get() = (isProgressive || isHls) && !isDrm
+        get() = (isProgressive || isHls) && !isDrm && !isWebPage
 
     val isHdr: Boolean
         get() = dynamicRange != null && dynamicRange != "SDR"

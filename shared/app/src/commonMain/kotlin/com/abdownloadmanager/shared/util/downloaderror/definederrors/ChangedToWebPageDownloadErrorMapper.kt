@@ -16,9 +16,15 @@ object ChangedToWebPageDownloadErrorMapper : DownloadErrorMapper {
     }
 
     override fun getReason(throwable: Throwable): DownloadErrorReason {
+        val baseDescription = Res.string.download_error_reason_changed_web_description.asStringSource().getString()
+        // Surface the failing URL/status/content-type so the cause (expired CDN link,
+        // proxy/IP mismatch, captcha redirect) is visible without guessing.
+        val details = (throwable as? FileChangedException.GotAWebPage)
+            ?.message
+            ?.takeIf { it.isNotBlank() }
         return createErrorReason(
             title = Res.string.download_error_reason_changed_web_title.asStringSource().getString(),
-            description = Res.string.download_error_reason_changed_web_description.asStringSource().getString(),
+            description = if (details != null) "$baseDescription\n\n$details" else baseDescription,
             suggestion = Res.string.download_error_reason_changed_web_suggestion.asStringSource().getString(),
             throwable = throwable,
         )
