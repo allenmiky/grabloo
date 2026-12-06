@@ -10,6 +10,10 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
 import co.touchlab.kermit.Severity
 import java.io.File
 import java.io.IOException
@@ -83,6 +87,103 @@ object BinaryManager {
         )
         logger.log(Severity.Info, "", null, "yt-dlp resolve took ${System.currentTimeMillis() - startTime} ms, version=${result.version}, size=${result.expectedSize}, sha256=${result.sha256.take(16)}...")
         return result
+    }
+
+    /** Resolve the latest upstream yt-dlp release and its published checksum for this platform. */
+    suspend fun getLatestYtDlpInfo(): BinaryInfo = withContext(Dispatchers.IO) {
+        val target = BinaryTarget.current()
+            ?: throw BinaryDownloadException("yt-dlp is not supported on this platform")
+        val assetName = when (target.os) {
+            BinaryOs.Linux -> "yt-dlp_linux"
+            BinaryOs.Windows -> "yt-dlp.exe"
+            BinaryOs.MacOS -> "yt-dlp_macos"
+        }
+        fun getText(url: String): String {
+            val request = okhttp3.Request.Builder()
+                .url(url)
+                .header("User-Agent", USER_AGENT)
+                .header("Accept", "application/vnd.github+json")
+                .build()
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                    throw BinaryDownloadException("GitHub request failed: ${response.code} ${response.message}")
+                }
+                return response.body.string()
+            }
+        }
+
+        val release = json.parseToJsonElement(
+            getText("https://api.github.com/repos/yt-dlp/yt-dlp/releases/latest")
+        ).jsonObject
+        val version = release["tag_name"]?.jsonPrimitive?.content
+            ?.removePrefix("v")
+            ?.takeIf { it.isNotBlank() }
+            ?: throw BinaryDownloadException("GitHub did not return a yt-dlp release tag")
+        val assets = release["assets"]?.jsonArray
+            ?: throw BinaryDownloadException("GitHub release did not include assets")
+        val asset = assets.firstOrNull {
+            it.jsonObject["name"]?.jsonPrimitive?.content == assetName
+        }?.jsonObject ?: throw BinaryDownloadException("yt-dlp asset $assetName is missing from release $version")
+        val assetUrl = asset["browser_download_url"]?.jsonPrimitive?.content
+            ?: throw BinaryDownloadException("yt-dlp download URL is missing")
+        val assetSize = asset["size"]?.jsonPrimitive?.longOrNull ?: -1L
+        val checksumAsset = assets.firstOrNull {
+            it.jsonObject["name"]?.jsonPrimitive?.content in setOf("SHA2-256SUMS", "SHA256SUMS")
+        }?.jsonObject ?: throw BinaryDownloadException("yt-dlp release checksum file is missing")
+        val checksumUrl = checksumAsset["browser_download_url"]?.jsonPrimitive?.content
+            ?: throw BinaryDownloadException("yt-dlp checksum URL is missing")
+        val checksum = getText(checksumUrl).lineSequence()
+            .mapNotNull { line ->
+                val parts = line.trim().split(Regex("\\s+"), limit = 2)
+                if (parts.size == 2 && parts[1].trimStart('*') == assetName) parts[0] else null
+            }
+            .firstOrNull()
+            ?.takeIf { it.matches(Regex("[a-fA-F0-9]{64}")) }
+            ?: throw BinaryDownloadException("SHA-256 for $assetName is missing from the release")
+
+        BinaryInfo(
+            name = Binaries.YT_DLP,
+            version = version,
+            downloadUrl = assetUrl,
+            expectedSize = assetSize,
+            sha256 = checksum,
+            archiveFormat = ArchiveFormat.None,
+            targetFileName = BinaryManifest.ytDlp(target).targetFileName,
+        )
+    }
+
+    /** Download and atomically publish a checksum-verified yt-dlp release. */
+    suspend fun updateYtDlp(
+        binDir: File,
+        info: BinaryInfo,
+        onProgress: (BinaryDownloadProgress) -> Unit,
+    ): File {
+        require(info.name == Binaries.YT_DLP && info.sha256.isNotBlank()) {
+            "A verified yt-dlp release is required"
+        }
+        onProgress(BinaryDownloadProgress(Binaries.YT_DLP, phase = BinaryPhase.Resolve))
+        val downloaded = downloadFile(
+            info = info,
+            destinationDir = binDir,
+            fileName = "yt-dlp-${info.version}",
+            onProgress = { onProgress(it.copy(phase = BinaryPhase.Download)) },
+        )
+        onProgress(BinaryDownloadProgress(Binaries.YT_DLP, phase = BinaryPhase.Verify))
+        verifyChecksum(downloaded, info.sha256, "yt-dlp")
+        val target = File(Binaries.getYtDlpPath(binDir))
+        moveReplacing(downloaded, target)
+        makeExecutable(target)
+        Binaries.writeVersionStamp(binDir, Binaries.YT_DLP, info.version)
+        onProgress(
+            BinaryDownloadProgress(
+                binaryName = Binaries.YT_DLP,
+                phase = BinaryPhase.Complete,
+                bytesDownloaded = target.length(),
+                totalBytes = target.length(),
+                isComplete = true,
+            )
+        )
+        return target
     }
 
     suspend fun getFFmpegInfo(): BinaryInfo {

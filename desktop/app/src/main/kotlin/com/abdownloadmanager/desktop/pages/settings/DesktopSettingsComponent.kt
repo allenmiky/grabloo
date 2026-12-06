@@ -11,6 +11,8 @@ import com.abdownloadmanager.resources.Res
 import com.abdownloadmanager.shared.pagemanager.PerHostSettingsPageManager
 import com.abdownloadmanager.shared.settings.BaseSettingsComponent
 import com.abdownloadmanager.shared.settings.CommonSettings
+import com.abdownloadmanager.shared.binarymanager.BinaryDownloadService
+import com.abdownloadmanager.shared.binarymanager.YtDlpUpdateState
 import com.abdownloadmanager.shared.storage.impl.DNSStorage
 import com.abdownloadmanager.shared.ui.configurable.ConfigurableGroup
 import com.abdownloadmanager.shared.ui.theme.ThemeManager
@@ -42,6 +44,9 @@ sealed class SettingSection(
 
     data object BrowserIntegration :
         SettingSection(MyIcons.network, Res.string.browser_integration.asStringSource())
+
+    data object VideoEngine :
+        SettingSection(MyIcons.downloadEngine, "Video / yt-dlp".asStringSource())
 }
 
 interface SettingSectionGetter {
@@ -62,6 +67,7 @@ class DesktopSettingsComponent(
     private val languageManager by inject<LanguageManager>()
     private val fontManager by inject<FontManager>()
     private val customRenderApi by inject<CustomRenderApi>()
+    private val binaryDownloadService by inject<BinaryDownloadService>()
     private val allConfigs = object : SettingSectionGetter {
         override operator fun get(key: SettingSection): List<ConfigurableGroup> {
             return when (key) {
@@ -137,6 +143,8 @@ class DesktopSettingsComponent(
                         )
                     )
                 )
+
+                VideoEngine -> emptyList()
 
                 DownloadEngine -> listOf(
                     ConfigurableGroup(
@@ -216,6 +224,7 @@ class DesktopSettingsComponent(
 //        Network,
         DownloadEngine,
         BrowserIntegration,
+        VideoEngine,
     )
     private val _currentPage: MutableStateFlow<SettingSection> = MutableStateFlow(Appearance)
     val currentPage: StateFlow<SettingSection> = _currentPage.asStateFlow()
@@ -223,6 +232,10 @@ class DesktopSettingsComponent(
         _currentPage.value = section
         _configurables.value = allConfigs[section]
     }
+
+    val ytDlpUpdateState = binaryDownloadService.ytDlpUpdateState
+    fun checkYtDlpUpdate() = binaryDownloadService.checkYtDlpUpdate()
+    fun updateYtDlp() = binaryDownloadService.updateYtDlp()
 
     private val _configurables = MutableStateFlow(
         allConfigs[currentPage.value]

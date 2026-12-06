@@ -348,6 +348,7 @@ val downloadSystemModule = module {
             get(),
             get(),
             get(),
+            get(),
         )
     }
     single {

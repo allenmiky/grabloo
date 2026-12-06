@@ -9,6 +9,9 @@ import com.abdownloadmanager.shared.util.ui.icon.MyIcons
 import com.abdownloadmanager.shared.util.ui.myColors
 import com.abdownloadmanager.shared.ui.widget.Handle
 import com.abdownloadmanager.shared.ui.widget.Text
+import com.abdownloadmanager.shared.ui.widget.ActionButton
+import com.abdownloadmanager.shared.ui.widget.LoadingIndicator
+import com.abdownloadmanager.shared.binarymanager.YtDlpUpdateState
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.scaleIn
@@ -183,13 +186,20 @@ fun SettingsPage(
                     .padding(8.dp)
             )
             val currentConfigurables by settingsComponent.configurables.collectAsState()
+            val currentSection by settingsComponent.currentPage.collectAsState()
+            val ytDlpUpdateState by settingsComponent.ytDlpUpdateState.collectAsState()
+            LaunchedEffect(currentSection) {
+                if (currentSection == SettingSection.VideoEngine && ytDlpUpdateState == YtDlpUpdateState.Idle) {
+                    settingsComponent.checkYtDlpUpdate()
+                }
+            }
             Handle(
                 Modifier.width(5.dp).fillMaxHeight(),
                 orientation = Orientation.Horizontal
             ) {
                 sideBarWidth = (sideBarWidth + it).coerceIn(150.dp..300.dp)
             }
-            AnimatedContent(currentConfigurables) { configurableGroups ->
+            AnimatedContent(currentSection) { section ->
                 val scrollState = rememberScrollState()
                 val scrollbarAdapter = rememberScrollbarAdapter(scrollState)
                 Row {
@@ -203,15 +213,19 @@ fun SettingsPage(
                             ),
                         verticalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        for (cfgGroup in configurableGroups) {
-                            RenderConfigurableGroup(
-                                cfgGroup,
-                                Modifier,
-                                itemPadding = PaddingValues(
-                                    vertical = 8.dp,
-                                    horizontal = 16.dp
+                        if (section == SettingSection.VideoEngine) {
+                            YtDlpSettingsPanel(settingsComponent, ytDlpUpdateState)
+                        } else {
+                            for (cfgGroup in currentConfigurables) {
+                                RenderConfigurableGroup(
+                                    cfgGroup,
+                                    Modifier,
+                                    itemPadding = PaddingValues(
+                                        vertical = 8.dp,
+                                        horizontal = 16.dp
+                                    )
                                 )
-                            )
+                            }
                         }
                     }
                     if (scrollbarAdapter.needScroll()) {
@@ -225,6 +239,67 @@ fun SettingsPage(
                 }
             }
 
+        }
+    }
+}
+
+@Composable
+private fun YtDlpSettingsPanel(
+    component: DesktopSettingsComponent,
+    state: YtDlpUpdateState,
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Text("yt-dlp Media Engine", fontSize = myTextSizes.xl)
+        Text("Keeps video site support up to date.", color = myColors.dimText)
+
+        when (state) {
+            YtDlpUpdateState.Idle -> Text("Check for the installed and latest versions.")
+            YtDlpUpdateState.Checking -> Row(verticalAlignment = Alignment.CenterVertically) {
+                LoadingIndicator(Modifier.size(18.dp), strokeWidth = 2.dp)
+                Spacer(Modifier.width(8.dp))
+                Text("Checking for updates…")
+            }
+            is YtDlpUpdateState.UpToDate -> Text("Installed: ${state.version} · Up to date", color = myColors.success)
+            is YtDlpUpdateState.UpdateAvailable -> Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Installed: ${state.currentVersion}")
+                Text("Latest: ${state.latestVersion}", color = myColors.primary)
+            }
+            is YtDlpUpdateState.Updating -> {
+                val progress = state.progress
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    if (progress != null && progress.totalBytes > 0) {
+                        LoadingIndicator(Modifier.size(20.dp), progress = progress.percent / 100f)
+                    } else {
+                        LoadingIndicator(Modifier.size(20.dp), strokeWidth = 2.dp)
+                    }
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        if ((progress?.totalBytes ?: 0L) > 0L) "Downloading yt-dlp… ${progress?.percent}%"
+                        else "Preparing yt-dlp update…"
+                    )
+                }
+            }
+            is YtDlpUpdateState.Success -> Text("Updated successfully: ${state.version}", color = myColors.success)
+            is YtDlpUpdateState.Error -> Text("Update failed: ${state.message}", color = myColors.error)
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            val isBusy = state == YtDlpUpdateState.Checking || state is YtDlpUpdateState.Updating
+            ActionButton(
+                text = "Check for Updates",
+                onClick = component::checkYtDlpUpdate,
+                enabled = !isBusy,
+            )
+            if (state is YtDlpUpdateState.UpdateAvailable || state is YtDlpUpdateState.Error) {
+                ActionButton(
+                    text = "Update Now",
+                    onClick = component::updateYtDlp,
+                    enabled = !isBusy,
+                )
+            }
         }
     }
 }

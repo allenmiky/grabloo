@@ -13,7 +13,7 @@ import kotlin.test.assertTrue
  */
 class FlatThemesTest {
 
-    private val flatThemes = listOf(DefaultThemes.flatDay, DefaultThemes.flatDark)
+    private val flatThemes = listOf(DefaultThemes.flatDay, DefaultThemes.flatDark, DefaultThemes.kuroAkane)
 
     @Test
     fun flatThemesAreFlaggedAsFlat() {
@@ -25,7 +25,6 @@ class FlatThemesTest {
             DefaultThemes.dayWhite,
             DefaultThemes.graphite,
             DefaultThemes.oceanTeal,
-            DefaultThemes.kuroAkane,
         ).forEach { theme ->
             assertFalse(theme.isFlatTheme, "${theme.id} must keep its decorated look")
         }

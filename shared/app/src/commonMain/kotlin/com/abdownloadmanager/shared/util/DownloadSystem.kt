@@ -1,5 +1,6 @@
 package com.abdownloadmanager.shared.util
 
+import com.abdownloadmanager.shared.binarymanager.BinaryDownloadService
 import com.abdownloadmanager.shared.storage.IExtraDownloadSettingsStorage
 import com.abdownloadmanager.shared.storage.IExtraQueueSettingsStorage
 import com.abdownloadmanager.shared.util.category.CategoryItemWithId
@@ -46,6 +47,7 @@ class DownloadSystem(
     val onDownloadCompletionActionRunner: OnDownloadCompletionActionRunner,
     val onQueueEventActionRunner: OnQueueEventActionRunner,
     val errorMapperRegistry: IDownloadErrorMapperRegistry,
+    private val binaryDownloadService: BinaryDownloadService,
     private val failedDownloads: FailedDownloads,
     private val scope: CoroutineScope,
     private val downloadListDB: IDownloadListDb,
@@ -61,6 +63,9 @@ class DownloadSystem(
     suspend fun boot() {
         booted.action {
             foldersRegistry.boot()
+            // Ensure external binaries (yt-dlp, ffmpeg) are downloaded before booting
+            // pending downloads, otherwise actualBoot() throws when binaries are missing.
+            binaryDownloadService.ensureBinariesAvailable()
             queueManager.boot()
             downloadManager.boot()
             categoryManager.boot()

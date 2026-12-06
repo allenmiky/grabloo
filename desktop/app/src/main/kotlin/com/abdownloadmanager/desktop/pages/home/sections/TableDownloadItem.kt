@@ -278,13 +278,13 @@ fun StatusCell(
                     -> Column {
                     SimpleStatus(
                         myStringResource(itemState.status.toStringResource()),
-                        if (isSelected()) LocalContentColor.current else myColors.success,
+                        if (myColors.isFlatTheme && isSelected()) LocalContentColor.current else myColors.success,
                         aeroStyle = AeroStatusPillStyle.Finished,
                     )
                     Spacer(Modifier.height(2.dp))
                     ProgressStatus(
                         100,
-                        if (isSelected()) SolidColor(Color.White) else myColors.successGradient,
+                        if (myColors.isFlatTheme && isSelected()) SolidColor(Color.White) else myColors.successGradient,
                     )
                 }
             }
@@ -294,13 +294,13 @@ fun StatusCell(
             Column {
                 SimpleStatus(
                     myStringResource(Res.string.finished),
-                    if (isSelected()) LocalContentColor.current else myColors.success,
+                    if (myColors.isFlatTheme && isSelected()) LocalContentColor.current else myColors.success,
                     aeroStyle = AeroStatusPillStyle.Finished,
                 )
                 Spacer(Modifier.height(2.dp))
                 ProgressStatus(
                     100,
-                    if (isSelected()) SolidColor(Color.White) else myColors.successGradient,
+                    if (myColors.isFlatTheme && isSelected()) SolidColor(Color.White) else myColors.successGradient,
                 )
             }
         }

@@ -18,9 +18,22 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.flow.StateFlow
 import java.io.File
+import java.util.concurrent.TimeUnit
+
+sealed interface YtDlpUpdateState {
+    data object Idle : YtDlpUpdateState
+    data object Checking : YtDlpUpdateState
+    data class UpToDate(val version: String) : YtDlpUpdateState
+    data class UpdateAvailable(val currentVersion: String, val latestVersion: String) : YtDlpUpdateState
+    data class Updating(val progress: BinaryDownloadProgress?) : YtDlpUpdateState
+    data class Success(val version: String) : YtDlpUpdateState
+    data class Error(val message: String) : YtDlpUpdateState
+}
 
 /**
  * keeps the external binaries (yt-dlp / ffmpeg) available, and reports the download progress to the UI.
@@ -57,6 +70,9 @@ class BinaryDownloadService(
 
     private val _lastError = MutableStateFlow<String?>(null)
     val lastError = _lastError.asStateFlow()
+
+    private val _ytDlpUpdateState = MutableStateFlow<YtDlpUpdateState>(YtDlpUpdateState.Idle)
+    val ytDlpUpdateState: StateFlow<YtDlpUpdateState> = _ytDlpUpdateState.asStateFlow()
 
     // For cancel support
     private var downloadJob: Job? = null
@@ -182,5 +198,80 @@ class BinaryDownloadService(
     /** Reset error state */
     fun clearError() {
         _lastError.value = null
+    }
+
+    fun checkYtDlpUpdate() {
+        if (_ytDlpUpdateState.value == YtDlpUpdateState.Checking ||
+            _ytDlpUpdateState.value is YtDlpUpdateState.Updating
+        ) return
+        scope.launch(Dispatchers.IO) {
+            _ytDlpUpdateState.value = YtDlpUpdateState.Checking
+            try {
+                val current = installedYtDlpVersion()
+                val latest = BinaryManager.getLatestYtDlpInfo().version
+                _ytDlpUpdateState.value = if (isVersionAtLeast(current, latest)) {
+                    YtDlpUpdateState.UpToDate(current)
+                } else {
+                    YtDlpUpdateState.UpdateAvailable(current, latest)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _ytDlpUpdateState.value = YtDlpUpdateState.Error(e.message ?: "Could not check for updates")
+            }
+        }
+    }
+
+    fun updateYtDlp() {
+        if (_ytDlpUpdateState.value is YtDlpUpdateState.Updating) return
+        scope.launch(Dispatchers.IO) {
+            downloadLock.withLock {
+                _isDownloading.value = true
+                try {
+                    val current = installedYtDlpVersion()
+                    val info = BinaryManager.getLatestYtDlpInfo()
+                    if (isVersionAtLeast(current, info.version)) {
+                        _ytDlpUpdateState.value = YtDlpUpdateState.UpToDate(current)
+                        return@withLock
+                    }
+                    _ytDlpUpdateState.value = YtDlpUpdateState.Updating(null)
+                    BinaryManager.updateYtDlp(binDir, info) { progress ->
+                        _ytDlpUpdateState.value = YtDlpUpdateState.Updating(progress)
+                    }
+                    _ytDlpUpdateState.value = YtDlpUpdateState.Success(info.version)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    _ytDlpUpdateState.value = YtDlpUpdateState.Error(e.message ?: "yt-dlp update failed")
+                } finally {
+                    _isDownloading.value = false
+                }
+            }
+        }
+    }
+
+    private suspend fun installedYtDlpVersion(): String = withContext(Dispatchers.IO) {
+        Binaries.readVersionStamp(binDir, Binaries.YT_DLP)?.let { return@withContext it }
+        val executable = File(Binaries.getYtDlpPath(binDir))
+        if (!executable.isFile) return@withContext "Not installed"
+        val process = ProcessBuilder(executable.absolutePath, "--version")
+            .redirectErrorStream(true)
+            .start()
+        try {
+            if (!process.waitFor(10, TimeUnit.SECONDS)) {
+                process.destroyForcibly()
+                return@withContext "Unknown"
+            }
+            process.inputStream.bufferedReader().use { it.readText().trim().lineSequence().firstOrNull() }
+                ?.takeIf { it.isNotBlank() } ?: "Unknown"
+        } finally {
+            process.destroyForcibly()
+        }
+    }
+
+    private fun isVersionAtLeast(current: String, target: String): Boolean {
+        val dateVersion = Regex("\\d{4}\\.\\d{2}\\.\\d{2}")
+        return if (dateVersion.matches(current) && dateVersion.matches(target)) current >= target
+        else current == target
     }
 }

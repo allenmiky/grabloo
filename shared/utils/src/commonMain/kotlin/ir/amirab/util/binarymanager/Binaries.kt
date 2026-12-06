@@ -92,7 +92,12 @@ object Binaries {
      */
     private fun isVersionCurrent(binDir: File, name: String, pinned: Map<String, String>): Boolean {
         val wanted = pinned[name] ?: return true
-        return readVersionStamp(binDir, name) == wanted
+        val installed = readVersionStamp(binDir, name) ?: return false
+        if (installed == wanted) return true
+        // yt-dlp uses date versions (YYYY.MM.DD). A manual update may be newer than the
+        // version bundled with this app, and should remain installed across restarts.
+        return name == YT_DLP && installed.matches(Regex("\\d{4}\\.\\d{2}\\.\\d{2}")) &&
+            wanted.matches(Regex("\\d{4}\\.\\d{2}\\.\\d{2}")) && installed > wanted
     }
 
     fun getMissing(binDir: File): List<String> {
