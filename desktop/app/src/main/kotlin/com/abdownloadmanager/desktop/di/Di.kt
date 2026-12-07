@@ -92,6 +92,8 @@ import org.koin.core.component.KoinComponent
 import org.koin.core.context.startKoin
 import org.koin.dsl.bind
 import org.koin.dsl.module
+import com.abdownloadmanager.FileLastUpdateCheckStorage
+import com.abdownloadmanager.LastUpdateCheckStorage
 import com.abdownloadmanager.updatechecker.GithubUpdateChecker
 import com.abdownloadmanager.updatechecker.UpdateChecker
 import ir.amirab.util.AppVersionTracker
@@ -499,11 +501,18 @@ val updaterModule = module {
             )
         )
     }
+    single<LastUpdateCheckStorage> {
+        val definedPaths = get<DefinedPaths>()
+        FileLastUpdateCheckStorage(
+            definedPaths.updateDir.toFile().resolve(".last_check")
+        )
+    }
     single {
         UpdateManager(
             updateChecker = get(),
             updateApplier = get(),
             appVersionTracker = get(),
+            lastUpdateCheckStorage = get(),
         )
     }
 }

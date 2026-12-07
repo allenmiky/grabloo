@@ -19,6 +19,9 @@ kotlin {
             implementation(libs.semver)
             implementation("ir.amirab.util:platform:1")
         }
+        commonTest.dependencies {
+            implementation(kotlin("test"))
+        }
         val desktopMain = getByName("desktopMain")
         desktopMain.dependencies {
             implementation(libs.jna.platform)

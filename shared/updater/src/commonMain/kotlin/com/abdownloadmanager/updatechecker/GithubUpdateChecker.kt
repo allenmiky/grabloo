@@ -1,8 +1,9 @@
 package com.abdownloadmanager.updatechecker
 
-import com.abdownloadmanager.github.GithubApi
 import com.abdownloadmanager.ArtifactUtil
+import com.abdownloadmanager.github.GithubApi
 import io.github.z4kn4fein.semver.Version
+import ir.amirab.util.logger.appLogger
 import ir.amirab.util.platform.Arch
 import ir.amirab.util.platform.Platform
 
@@ -44,13 +45,19 @@ class GithubUpdateChecker(
                 )
             }
         }
+        val tagVersion = VersionComparator.parseVersionOrNull(release.version)
+        val resolvedVersion = foundVersion
+            ?: tagVersion
+            ?: error("Unable to parse latest release version from tag '${release.version}'")
+        appLogger.i {
+            "[Updater] Fetched GitHub release: rawTag='${release.version}', tagVersion=$tagVersion, assetVersion=$foundVersion, resolvedVersion=$resolvedVersion, platform=$currentPlatform, arch=$currentArch, matchingAssets=${updateSources.size}"
+        }
         return UpdateInfo(
-            version = foundVersion
-                ?: Version.parse(release.version.removePrefix("v")),
+            version = resolvedVersion,
             platform = currentPlatform,
             arch = currentArch,
             changeLog = release.body ?: "",
-            updateSource = updateSources
+            updateSource = updateSources,
         )
     }
 }

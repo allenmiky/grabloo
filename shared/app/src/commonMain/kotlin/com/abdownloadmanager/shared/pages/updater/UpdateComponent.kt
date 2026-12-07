@@ -1,23 +1,22 @@
 package com.abdownloadmanager.shared.pages.updater
 
-import com.abdownloadmanager.UpdateCheckStatus
-import com.abdownloadmanager.shared.util.AppVersion
-import com.abdownloadmanager.shared.util.BaseComponent
+import com.abdownloadmanager.UpdateCheckOutcome
 import com.abdownloadmanager.UpdateManager
 import com.abdownloadmanager.resources.Res
 import com.abdownloadmanager.shared.pagemanager.NotificationSender
 import com.abdownloadmanager.shared.ui.widget.MessageDialogType
+import com.abdownloadmanager.shared.util.AppVersion
+import com.abdownloadmanager.shared.util.BaseComponent
 import com.abdownloadmanager.shared.util.mvi.ContainsEffects
 import com.abdownloadmanager.shared.util.mvi.supportEffects
 import com.arkivanov.decompose.ComponentContext
-import kotlinx.coroutines.*
+import ir.amirab.util.compose.asStringSource
+import ir.amirab.util.logger.appLogger
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
 import org.koin.core.component.KoinComponent
-import ir.amirab.util.compose.asStringSource
-import kotlinx.coroutines.flow.drop
-import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.onEach
 
 class UpdateComponent(
     ctx: ComponentContext,
@@ -35,6 +34,7 @@ class UpdateComponent(
     val showNewUpdate = MutableStateFlow(false)
     val newVersionData = updateManager.newVersionData
     private var updateApplierJob: Job? = null
+    private var checkJob: Job? = null
 
     val updateCheckStatus = updateManager.updateCheckStatus
 
@@ -62,56 +62,52 @@ class UpdateComponent(
         showNewUpdate.update { true }
     }
 
-    private var isSilentCheck = false
+    fun requestCheckForUpdate(
+        silent: Boolean = false,
+        force: Boolean = !silent,
+    ) {
+        if (silent && checkJob?.isActive == true) {
+            return
+        }
+        checkJob = scope.launch {
+            if (!silent) {
+                sendEffect(Effects.CheckingForUpdate)
+            }
+            when (val outcome = updateManager.checkForUpdate(force = force)) {
+                is UpdateCheckOutcome.SkippedInterval -> {
+                    appLogger.i {
+                        "[Updater] Startup/background check skipped; remainingMs=${outcome.remainingMillis}"
+                    }
+                }
 
-    fun requestCheckForUpdate(silent: Boolean = false) {
-        isSilentCheck = silent
-        scope.launch {
-            updateManager.checkForUpdate()
+                UpdateCheckOutcome.NoUpdate -> {
+                    if (!silent) {
+                        sendEffect(Effects.NoUpdate)
+                    }
+                }
+
+                is UpdateCheckOutcome.NewUpdate -> {
+                    if (silent && outcome.alreadyNotified) {
+                        appLogger.i {
+                            "[Updater] Duplicate update popup suppressed for version=${outcome.info.version}"
+                        }
+                    } else {
+                        sendEffect(Effects.NewUpdate)
+                        showNewUpdate()
+                    }
+                }
+
+                is UpdateCheckOutcome.Error -> {
+                    if (!silent) {
+                        sendEffect(Effects.Error(outcome.throwable))
+                    }
+                }
+            }
         }
     }
 
     fun requestClose() {
         showNewUpdate.update { false }
-    }
-
-    init {
-        updateCheckStatus
-            .drop(1) // state flow
-            .onEach {
-                val silent = isSilentCheck
-                when (it) {
-                    UpdateCheckStatus.Checking -> {
-                        if (!silent) {
-                            sendEffect(Effects.CheckingForUpdate)
-                        }
-                    }
-
-                    is UpdateCheckStatus.Error -> {
-                        if (!silent) {
-                            sendEffect(Effects.Error(it.e))
-                        }
-                        isSilentCheck = false
-                    }
-
-                    UpdateCheckStatus.NewUpdate -> {
-                        sendEffect(Effects.NewUpdate)
-                        showNewUpdate()
-                        isSilentCheck = false
-                    }
-
-                    UpdateCheckStatus.NoUpdate -> {
-                        if (!silent) {
-                            sendEffect(Effects.NoUpdate)
-                        }
-                        isSilentCheck = false
-                    }
-
-                    UpdateCheckStatus.IDLE -> {
-
-                    }
-                }
-            }.launchIn(scope)
     }
 
     sealed interface Effects {
