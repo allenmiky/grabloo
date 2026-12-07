@@ -11,15 +11,33 @@ jobs:
     env:
       HOMEBREW_GITHUB_API_TOKEN: ${{ secrets.HOMEBREW_GITHUB_API_TOKEN }}
       CASK_NAME: grabbo
-      TAP_NAME: allenmiky/homebrew-tap
+      TAP_NAME: allenmiky/tap
       GH_REPO: allenmiky/homebrew-tap
 
     steps:
-      - name: Tap homebrew cask repo
+      - name: Check Homebrew tap & token availability
+        id: preflight
+        run: |
+          if [ -z "${HOMEBREW_GITHUB_API_TOKEN:-}" ]; then
+            echo "HOMEBREW_GITHUB_API_TOKEN secret is not set; skipping Homebrew cask bump."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          if ! curl -sfL -H "Authorization: Bearer ${HOMEBREW_GITHUB_API_TOKEN}" "https://api.github.com/repos/${{ env.GH_REPO }}" >/dev/null; then
+            echo "Tap repository ${{ env.GH_REPO }} not found; skipping Homebrew cask bump."
+            echo "ready=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+
+      - name: Tap and trust homebrew cask repo
+        if: steps.preflight.outputs.ready == 'true'
         run: |
           brew tap ${{ env.TAP_NAME }}
+          brew trust ${{ env.TAP_NAME }}
 
       - name: Extract version
+        if: steps.preflight.outputs.ready == 'true'
         id: ver
         run: |
           TAG_RAW="${{ github.event.release.tag_name }}"
@@ -46,12 +64,12 @@ jobs:
           echo "version=$V" >> "$GITHUB_OUTPUT"
 
       - name: Bump cask
-        if: ${{ steps.ver.outputs.version != '' }}
+        if: steps.preflight.outputs.ready == 'true' && steps.ver.outputs.version != ''
         run: |
           V="${{ steps.ver.outputs.version }}"
           echo "Bumping ${{ env.CASK_NAME }} to $V ..."
           brew bump-cask-pr --no-browse --version "$V" "${{ env.TAP_NAME }}/${{ env.CASK_NAME }}"
 
       - name: Skip (No new version)
-        if: ${{ steps.ver.outputs.version == '' }}
+        if: steps.preflight.outputs.ready == 'true' && steps.ver.outputs.version == ''
         run: echo "No newer version detected; nothing to bump."
