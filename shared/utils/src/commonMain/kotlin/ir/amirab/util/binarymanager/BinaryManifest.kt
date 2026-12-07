@@ -84,8 +84,8 @@ data class BinaryManifestEntry(
 object BinaryManifest {
     const val YT_DLP_VERSION = "2026.11.23"
     const val FFMPEG_JVS_VERSION = "6.0.1"
-    const val FFMPEG_BTBN_TAG = "autobuild-2026-09-27-13-04"
-    private const val FFMPEG_BTBN_BUILD = "N-126905-gb87602a63a"
+    const val FFMPEG_BTBN_TAG = "autobuild-2026-12-06-12-40"
+    private const val FFMPEG_BTBN_BUILD = "N-129609-g8538c65284"
 
     /**
      * sha256 and size of `ffmpeg-6.0.1-amd64-static.tar.xz` from the `old-releases` archive.
@@ -158,13 +158,13 @@ object BinaryManifest {
 
     private fun btbnSha256(target: BinaryTarget): String = when (target.os) {
         BinaryOs.Linux -> when (target.arch) {
-            BinaryArch.X64 -> "731a9a0616c6bf4f97858038b53ae6f959fc2e2c7fc40b5d535cc96d6ef93055"
-            BinaryArch.Arm64 -> "5d2b61633a64bbb7033a6a9bb13da5a790493e990ea0cd985dc9fa2e51559fde"
+            BinaryArch.X64 -> "df9611503f16025cde5faca5dd262fa7e89757756925d50ba2a5980efe5ce639"
+            BinaryArch.Arm64 -> "826049961304beb5ab61ee51b362f8dcf72ea9e783b81efcc051fa8330a6ed70"
         }
 
         BinaryOs.Windows -> when (target.arch) {
-            BinaryArch.X64 -> "7915e450f56f9abaeb7c3120086cea6b893d53340a1bc930977e93d31efd50ba"
-            BinaryArch.Arm64 -> "fef404c0539623ea32f50092b1162119f6bd503e52b6f3f875b4fe68a80c76b2"
+            BinaryArch.X64 -> "a39ff1f01780fb88d0136b15764dbe20b3f5669e39791dd323256e26e06758c1"
+            BinaryArch.Arm64 -> "3c3bc473214db9ca81c55d878bcbdff4d473ea64135f95129d4d9d779dd77813"
         }
 
         BinaryOs.MacOS -> ""
@@ -172,13 +172,13 @@ object BinaryManifest {
 
     private fun btbnSize(target: BinaryTarget): Long = when (target.os) {
         BinaryOs.Linux -> when (target.arch) {
-            BinaryArch.X64 -> 152_936_700L
-            BinaryArch.Arm64 -> 128_916_488L
+            BinaryArch.X64 -> 64_877_864L
+            BinaryArch.Arm64 -> 54_500_212L
         }
 
         BinaryOs.Windows -> when (target.arch) {
-            BinaryArch.X64 -> 196_021_280L
-            BinaryArch.Arm64 -> 137_193_697L
+            BinaryArch.X64 -> 206_062_581L
+            BinaryArch.Arm64 -> 146_074_009L
         }
 
         BinaryOs.MacOS -> 0L

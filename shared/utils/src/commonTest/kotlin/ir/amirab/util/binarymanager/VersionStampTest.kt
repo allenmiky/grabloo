@@ -78,6 +78,41 @@ class VersionStampTest {
     }
 
     @Test
+    fun `a yt-dlp binary newer than the pinned version counts as available`() {
+        val dir = Files.createTempDirectory("version-stamp-newer").toFile().resolve("bin")
+        try {
+            installFakeYtDlp(dir)
+            // The app ships a pinned yt-dlp, but the settings page can update it to the latest
+            // upstream release. A newer release must never be treated as a missing binary, or the
+            // next startup fails before the download manager can boot.
+            Binaries.writeVersionStamp(dir, Binaries.YT_DLP, "2999.12.31")
+
+            assertFalse(
+                Binaries.getMissing(dir).contains(Binaries.YT_DLP),
+                "a newer yt-dlp must stay installed even though it does not match the pin",
+            )
+        } finally {
+            dir.parentFile.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `a yt-dlp nightly build newer than the pinned date counts as available`() {
+        val dir = Files.createTempDirectory("version-stamp-newer-nightly").toFile().resolve("bin")
+        try {
+            installFakeYtDlp(dir)
+            Binaries.writeVersionStamp(dir, Binaries.YT_DLP, "2999.12.31.235959")
+
+            assertFalse(
+                Binaries.getMissing(dir).contains(Binaries.YT_DLP),
+                "a newer nightly build must stay installed",
+            )
+        } finally {
+            dir.parentFile.deleteRecursively()
+        }
+    }
+
+    @Test
     fun `a binary stamped with an older version counts as missing`() {
         val dir = Files.createTempDirectory("version-stamp-stale").toFile().resolve("bin")
         try {

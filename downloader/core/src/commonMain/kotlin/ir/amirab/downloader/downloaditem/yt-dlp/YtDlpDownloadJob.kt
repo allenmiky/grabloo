@@ -148,6 +148,21 @@ class YtDlpDownloadJob(
         // http and hls jobs do the same, every path that touches the destination
         // (runYtDlp, downloadRemoved, onDownloadFinishedBeforeSave) runs after boot.
         initializeDestination()
+        // Do not throw here when the external binaries are not ready. boot() is called for every
+        // persisted item while DownloadManager is starting, and an exception here aborts the whole
+        // application before the UI (which can install the binaries) is shown. The check belongs to
+        // the resume path below, where the failure pauses only this download and is reported to the
+        // user.
+        restoreSavedPartsIfAny()
+        downloadedSizeBeforeRetry = getDownloadedSize()
+    }
+
+    /**
+     * The external yt-dlp/ffmpeg binaries are downloaded by BinaryDownloadService. If that download
+     * failed (offline first run, mirror error, ...) starting the download must not tear down the app;
+     * it has to surface as a normal, retryable download error instead.
+     */
+    private fun requireExternalBinaries() {
         val missingBinaries = Binaries.getMissing(binDir)
         if (missingBinaries.isNotEmpty()) {
             throw object : DownloadValidationException(
@@ -156,8 +171,6 @@ class YtDlpDownloadJob(
                 override fun isCritical(): Boolean = true
             }
         }
-        restoreSavedPartsIfAny()
-        downloadedSizeBeforeRetry = getDownloadedSize()
     }
 
     private suspend fun restoreSavedPartsIfAny() {
@@ -272,6 +285,7 @@ class YtDlpDownloadJob(
     }
 
     private suspend fun runYtDlp() {
+        requireExternalBinaries()
         val requestedOutput = getDestination().outputFile
         if (downloadItem.status == DownloadStatus.Completed && requestedOutput.exists() && requestedOutput.length() > 0) {
             return

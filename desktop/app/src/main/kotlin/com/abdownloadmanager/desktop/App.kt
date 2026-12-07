@@ -6,6 +6,7 @@ package com.abdownloadmanager.desktop
 import com.abdownloadmanager.desktop.cli.Cli
 import com.abdownloadmanager.desktop.utils.EntryType
 import com.abdownloadmanager.desktop.utils.EntrypointInitializer
+import com.abdownloadmanager.desktop.utils.LinuxX11Environment
 import com.github.ajalt.clikt.command.main
 import kotlinx.coroutines.runBlocking
 
@@ -23,6 +24,10 @@ class DefaultAppLauncher {
 }
 
 fun main(args: Array<String>) {
+    // Must happen before any AWT class is touched: libX11 reads XAUTHORITY from the native
+    // environment, and stale values inherited from a previous login make AWT fail with
+    // "Invalid MIT-MAGIC-COOKIE-1 key".
+    LinuxX11Environment.repairIfNeeded()
     runBlocking {
         EntrypointInitializer.boot(
             entryType = EntryType.GUI,

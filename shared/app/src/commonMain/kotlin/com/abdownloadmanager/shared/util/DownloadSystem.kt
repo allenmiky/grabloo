@@ -1,8 +1,10 @@
 package com.abdownloadmanager.shared.util
 
+import co.touchlab.kermit.Severity
 import com.abdownloadmanager.shared.binarymanager.BinaryDownloadService
 import com.abdownloadmanager.shared.storage.IExtraDownloadSettingsStorage
 import com.abdownloadmanager.shared.storage.IExtraQueueSettingsStorage
+import ir.amirab.util.logger.thisLogger
 import com.abdownloadmanager.shared.util.category.CategoryItemWithId
 import com.abdownloadmanager.shared.util.category.CategoryManager
 import com.abdownloadmanager.shared.util.category.CategorySelectionMode
@@ -63,9 +65,20 @@ class DownloadSystem(
     suspend fun boot() {
         booted.action {
             foldersRegistry.boot()
-            // Ensure external binaries (yt-dlp, ffmpeg) are downloaded before booting
-            // pending downloads, otherwise actualBoot() throws when binaries are missing.
-            binaryDownloadService.ensureBinariesAvailable()
+            // Ensure external binaries (yt-dlp, ffmpeg) are downloaded before booting pending
+            // downloads, so a first run does not try to resume a yt-dlp item without its tools.
+            // A failure here must not abort startup: the UI still offers a binary-download dialog
+            // and each yt-dlp job reports the missing binary when the user resumes it.
+            val binariesReady = binaryDownloadService.ensureBinariesAvailable()
+            if (!binariesReady) {
+                thisLogger().log(
+                    Severity.Error,
+                    "",
+                    null,
+                    "External binaries are still missing after the first-run install attempt: " +
+                            binaryDownloadService.getMissingBinariesMessage(),
+                )
+            }
             queueManager.boot()
             downloadManager.boot()
             categoryManager.boot()

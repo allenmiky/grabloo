@@ -86,18 +86,47 @@ object Binaries {
     }
 
     /**
+     * Extracts the leading `YYYY.MM.DD` part of a yt-dlp version.
+     *
+     * Stable releases are plain dates, but nightly builds and manually installed binaries can carry
+     * a suffix (for example `2026.12.06.123456`). Comparing only the date part keeps a newer build
+     * usable no matter which channel it came from.
+     */
+    private val ytDlpDateVersion = Regex("""^(\d{4})\.(\d{2})\.(\d{2})(?:\..*)?$""")
+
+    private fun ytDlpDateVersionParts(version: String): Triple<Int, Int, Int>? {
+        val match = ytDlpDateVersion.matchEntire(version) ?: return null
+        return Triple(
+            match.groupValues[1].toIntOrNull() ?: return null,
+            match.groupValues[2].toIntOrNull() ?: return null,
+            match.groupValues[3].toIntOrNull() ?: return null,
+        )
+    }
+
+    private fun compareDateParts(
+        a: Triple<Int, Int, Int>,
+        b: Triple<Int, Int, Int>,
+    ): Int = compareValuesBy(a, b, { it.first }, { it.second }, { it.third })
+
+    /**
      * True when the installed binary matches what the manifest pins. A missing stamp counts as
      * outdated on purpose: it means the binary predates version tracking, so it gets refreshed once
      * and is stamped from then on.
+     *
+     * yt-dlp is special: the app also offers an updater that installs the latest upstream release.
+     * When that release is newer than the version pinned in this build, it has to stay installed.
+     * Treating it as "missing" made every startup after an update fail with
+     * "yt-dlp is not ready yet, missing components ...: yt-dlp" even though the binary was present
+     * and executable.
      */
     private fun isVersionCurrent(binDir: File, name: String, pinned: Map<String, String>): Boolean {
         val wanted = pinned[name] ?: return true
         val installed = readVersionStamp(binDir, name) ?: return false
         if (installed == wanted) return true
-        // yt-dlp uses date versions (YYYY.MM.DD). A manual update may be newer than the
-        // version bundled with this app, and should remain installed across restarts.
-        return name == YT_DLP && installed.matches(Regex("\\d{4}\\.\\d{2}\\.\\d{2}")) &&
-            wanted.matches(Regex("\\d{4}\\.\\d{2}\\.\\d{2}")) && installed > wanted
+        if (name != YT_DLP) return false
+        val installedDate = ytDlpDateVersionParts(installed) ?: return false
+        val wantedDate = ytDlpDateVersionParts(wanted) ?: return false
+        return compareDateParts(installedDate, wantedDate) > 0
     }
 
     fun getMissing(binDir: File): List<String> {

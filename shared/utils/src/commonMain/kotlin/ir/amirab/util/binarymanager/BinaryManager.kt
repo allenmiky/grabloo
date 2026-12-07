@@ -170,6 +170,15 @@ object BinaryManager {
         )
         onProgress(BinaryDownloadProgress(Binaries.YT_DLP, phase = BinaryPhase.Verify))
         verifyChecksum(downloaded, info.sha256, "yt-dlp")
+        // Verify the downloaded file before it replaces the working binary, so a bad build cannot
+        // turn an otherwise usable installation into a missing one.
+        makeExecutable(downloaded)
+        try {
+            verifyExecutable(downloaded, "--version", Binaries.YT_DLP)
+        } catch (e: Exception) {
+            downloaded.delete()
+            throw e
+        }
         val target = File(Binaries.getYtDlpPath(binDir))
         moveReplacing(downloaded, target)
         makeExecutable(target)
@@ -258,6 +267,17 @@ object BinaryManager {
         verifyChecksum(downloaded, info.sha256, "yt-dlp")
         logger.log(Severity.Info, "", null, "yt-dlp verify took ${System.currentTimeMillis() - verifyStart} ms")
 
+        // A correct checksum only proves the bytes match upstream. It does not prove that this
+        // machine can execute the binary (wrong arch, noexec home, missing loader). Run it once
+        // before it replaces the installed copy, so a broken build cannot turn a working
+        // installation into a missing one.
+        makeExecutable(downloaded)
+        try {
+            verifyExecutable(downloaded, "--version", Binaries.YT_DLP)
+        } catch (e: Exception) {
+            downloaded.delete()
+            throw e
+        }
         val target = File(Binaries.getYtDlpPath(binDir))
         target.parentFile?.mkdirs()
         moveReplacing(downloaded, target)
@@ -345,6 +365,13 @@ object BinaryManager {
         archive.delete()
         logger.log(Severity.Info, "", null, "ffmpeg extract took ${System.currentTimeMillis() - extractStart} ms, extracted=${extracted.map { it.name }.joinToString(", ")}")
         extracted.forEach(::makeExecutable)
+        try {
+            extracted.forEach { verifyExecutable(it, "-version", it.name) }
+        } catch (e: Exception) {
+            extracted.forEach { it.delete() }
+            Binaries.removeVersionStamp(binDir, Binaries.FFMPEG)
+            throw e
+        }
         Binaries.writeVersionStamp(binDir, Binaries.FFMPEG, info.version)
         onProgress(
             BinaryDownloadProgress(
@@ -604,6 +631,38 @@ private fun isBinaryName(name: String): Boolean {
     private fun makeExecutable(file: File) {
         if (Platform.getCurrentPlatform() !is Desktop.Windows) {
             file.setExecutable(true, false)
+        }
+    }
+
+    /**
+     * Runs a freshly installed binary with a harmless flag. This catches the cases checksum cannot:
+     * wrong architecture, a home directory mounted noexec, or a missing dynamic loader. The version
+     * stamp is only written after this succeeds, so the next attempt retries instead of trusting a
+     * binary that cannot start.
+     */
+    private fun verifyExecutable(file: File, argument: String, label: String) {
+        // Reading stdout before waitFor() would hang forever on a binary that waits for input
+        // instead of exiting, defeating the timeout. Capture the output in a file instead.
+        val outputFile = File(file.parentFile, ".${file.name}.verify.log")
+        try {
+            val process = ProcessBuilder(file.absolutePath, argument)
+                .withoutJPackageEnvVariable()
+                .redirectErrorStream(true)
+                .redirectOutput(outputFile)
+                .start()
+            if (!process.waitFor(20, TimeUnit.SECONDS)) {
+                process.destroyForcibly()
+                throw BinaryDownloadException("$label did not start within 20 seconds")
+            }
+            if (process.exitValue() != 0) {
+                val output = outputFile.takeIf { it.isFile }?.readText()?.trim().orEmpty()
+                throw BinaryDownloadException(
+                    "$label was downloaded but cannot run " +
+                            "(exit ${process.exitValue()}): ${output.takeLast(300)}"
+                )
+            }
+        } finally {
+            outputFile.delete()
         }
     }
 }
